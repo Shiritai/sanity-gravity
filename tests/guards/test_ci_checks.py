@@ -119,20 +119,40 @@ def test_hermetic_job_never_declares_a_disposable_host():
 def test_verify_checks_skip_inside_the_called_workflow():
     """A caller job skipped by if: never expands its reusable workflow,
     so ``verify-* / build-and-verify`` would not report at all; the skip
-    for docs-only changes must sit on the called job."""
+    for a change that reaches no tag must sit on the called job."""
     ci_pr = _load(_WORKFLOWS / "ci-pr.yml")
     for caller in ("verify-x64", "verify-arm64"):
         job = ci_pr["jobs"][caller]
         assert job["uses"] == "./.github/workflows/_build-and-verify.yml", caller
         assert "if" not in job, f"ci-pr.yml: {caller} must not carry an if:"
-        assert "needs_images" in job["with"], caller
+        assert "verify" in job["with"], caller
+        # Both arches build the one list the setup job computed.
+        assert job["with"]["tags"] == "${{ needs.setup.outputs.tags_json }}", caller
     called = _load(_WORKFLOWS / "_build-and-verify.yml")["jobs"]["build-and-verify"]
-    assert "inputs.needs_images" in called["if"]
+    assert "inputs.verify" in called["if"]
 
 
-def test_setup_job_classifies_changes_with_the_tested_module():
-    text = (_WORKFLOWS / "ci-pr.yml").read_text(encoding="utf-8")
-    assert "python3 -m sanity_gravity.core.changes" in text
+def test_setup_job_picks_the_tags_with_the_tested_module():
+    steps = _load(_WORKFLOWS / "ci-pr.yml")["jobs"]["setup"]["steps"]
+    script = next(s["run"] for s in steps if s.get("id") == "changes")
+    assert "-m sanity_gravity.core.changes kernel-tests" in script
+    assert "-m tests.collect" in script
+    assert "-m sanity_gravity.core.changes build" in script
+
+
+def test_verify_builds_tests_and_scans_exactly_its_tags():
+    """The PR's tag list is the whole job: what it builds, the images the
+    strict test run demands, and what Trivy scans. A `build all` left in
+    would build every tag whatever the list says."""
+    steps = _load(_WORKFLOWS / "_build-and-verify.yml")["jobs"]["build-and-verify"]["steps"]
+    script = "\n".join(step.get("run", "") for step in steps)
+    assert "build all" not in script
+    build = next(s for s in steps if "sanity-cli build" in s.get("run", ""))
+    assert "inputs.tags" in build["run"]
+    test = next(s for s in steps if "sanity-cli test" in s.get("run", ""))
+    assert "inputs.tags" in test["env"]["SANITY_TEST_TAGS"]
+    scan = next(s for s in steps if "trivy image" in s.get("run", ""))
+    assert "inputs.tags" in scan["run"]
 
 
 def test_release_trigger_ignores_the_same_docs_only_paths():
@@ -155,8 +175,12 @@ def test_scheduled_build_verifies_both_arches_without_publishing():
     assert set(called) == {"amd64", "arm64"}
     for arch, job in called.items():
         assert job["uses"] == "./.github/workflows/_build-and-verify.yml", arch
-        assert job["with"]["needs_images"] is True, arch
+        assert job["with"]["verify"] is True, arch
+        assert job["with"]["tags"] == "${{ needs.setup.outputs.tags_json }}", arch
         assert "permissions" not in job, arch
+    # Every official tag, as before PRs picked theirs.
+    steps = wf["jobs"]["setup"]["steps"]
+    assert any("sanity-cli list --json" in s.get("run", "") for s in steps)
 
 
 def test_release_pipeline_has_one_trigger_per_version():

@@ -2,7 +2,8 @@ name: PR Pipeline
 
 # No paths-ignore: a workflow skipped by a trigger filter reports none of
 # its checks, and the verify checks are required on main. Docs-only PRs
-# run this pipeline too; the setup job decides that they need no images.
+# run this pipeline too; the setup job decides which official tags the
+# change reaches, none for docs.
 on:
   pull_request:
     branches: [ main, feat/*, fix/* ]
@@ -14,8 +15,8 @@ jobs:
   setup:
     runs-on: ubuntu-latest
     outputs:
-      tags_json: ${{ steps.meta.outputs.tags_json }}
-      needs_images: ${{ steps.changes.outputs.needs_images }}
+      tags_json: ${{ steps.changes.outputs.tags_json }}
+      verify: ${{ steps.changes.outputs.verify }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
@@ -30,20 +31,34 @@ jobs:
           chmod +x ./sanity-cli
           echo "tags_json=$(./sanity-cli list --json)" >> $GITHUB_OUTPUT
 
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
       # --no-renames lists both sides of a rename, so moving a file out
-      # of plugins/ into docs/ still counts as a plugin change. Only an
-      # explicit "false" skips the build (see the != 'false' below), so a
-      # missing output errs toward building.
-      - name: Decide whether the change needs images
+      # of plugins/ into docs/ still counts as a plugin change. A changed
+      # kernel test file builds what its image tests run on, which only
+      # collection knows, so the test extra is installed for those alone.
+      # Only an explicit "false" skips verify (see the != 'false' below),
+      # so a missing output errs toward running it.
+      - name: Decide which tags the change reaches
         id: changes
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CANDIDATES: ${{ steps.meta.outputs.tags_json }}
         run: |
           changed=$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA")
           printf '%s\n' "$changed"
-          needs_images=$(printf '%s\n' "$changed" | python3 -m sanity_gravity.core.changes)
-          echo "needs_images=$needs_images" | tee -a "$GITHUB_OUTPUT"
+          kernel=$(printf '%s\n' "$changed" | python -m sanity_gravity.core.changes kernel-tests)
+          needs='{}'
+          if [ -n "$kernel" ]; then
+            pip install -e ".[test]"
+            needs=$(SANITY_TEST_TAGS="$(jq -r 'join(" ")' <<< "$CANDIDATES")" python -m tests.collect $kernel)
+          fi
+          result=$(printf '%s\n' "$changed" | python -m sanity_gravity.core.changes build "$CANDIDATES" "$needs")
+          echo "$result" | tee -a "$GITHUB_OUTPUT"
 
   verify-x64:
     needs: [setup]
@@ -51,7 +66,7 @@ jobs:
     with:
       arch: amd64
       tags: ${{ needs.setup.outputs.tags_json }}
-      needs_images: ${{ needs.setup.outputs.needs_images != 'false' }}
+      verify: ${{ needs.setup.outputs.verify != 'false' }}
 
   verify-arm64:
     needs: [setup]
@@ -59,4 +74,4 @@ jobs:
     with:
       arch: arm64
       tags: ${{ needs.setup.outputs.tags_json }}
-      needs_images: ${{ needs.setup.outputs.needs_images != 'false' }}
+      verify: ${{ needs.setup.outputs.verify != 'false' }}

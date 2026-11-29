@@ -188,7 +188,8 @@ def uncovered(
 # ---------------------------------------------------------------------------
 
 #: The tags this run tests, space- or comma-separated. CI sets it to the
-#: tags its job built; unset, :func:`default_target_tags` applies.
+#: tags its job built, which can be none; unset, :func:`default_target_tags`
+#: applies.
 TAGS_ENV = "SANITY_TEST_TAGS"
 #: The tiers this run keeps; unset or empty keeps every tier.
 TIERS_ENV = "SANITY_TEST_TIERS"
@@ -255,12 +256,15 @@ def default_target_tags() -> tuple[str, ...]:
 def target_tags() -> tuple[str, ...]:
     """The tags this run tests: ``SANITY_TEST_TAGS``, else the default.
 
-    An unknown tag is a usage error: a typo would otherwise leave every
-    image test without a tag and read as a green, empty run.
+    Set but empty means no tags: a PR job that built nothing still runs
+    the tests needing only the daemon. An unknown tag is a usage error:
+    a typo would otherwise leave every image test without a tag and read
+    as a green, empty run.
     """
-    tags = _words(os.environ.get(TAGS_ENV, ""))
-    if not tags:
+    value = os.environ.get(TAGS_ENV)
+    if value is None:
         return default_target_tags()
+    tags = _words(value)
     unknown = [t for t in tags if t not in VALID_TAGS]
     if unknown:
         raise pytest.UsageError(f"{TAGS_ENV} names unknown tags: {unknown}")

@@ -90,44 +90,24 @@ def test_plugin_test_dirs_name_registered_plugins():
     )
 
 
-# Collects in a child process: the guard must tell the truth when someone
-# runs one directory alone, and an in-process session would share this
-# one's conftest state and hermetic hooks.
-_COLLECT = """
-import json, sys, pytest
-
-class Recorder:
-    tags = set()
-
-    def pytest_collection_finish(self, session):
-        for item in session.items:
-            for mark in item.iter_markers("requires_image"):
-                self.tags.update(mark.args)
-
-code = pytest.main(["--collect-only", "-q", "-p", "no:cacheprovider", "tests"], plugins=[Recorder()])
-with open(sys.argv[1], "w") as out:
-    json.dump(sorted(Recorder.tags), out)
-sys.exit(code)
-"""
-
-
-def _collected_tags(tmp_path: Path) -> set[str]:
+def _collected_tags() -> set[str]:
     """Tags the collected image tests run on, with the local default
     target tags: the guard asks what the tree reaches, not what this
-    run's environment narrowed it to."""
-    out = tmp_path / "tags.json"
+    run's environment narrowed it to. tests/collect.py collects in its
+    own process, so the answer does not depend on which directory this
+    session collected."""
     env = {k: v for k, v in os.environ.items() if k not in (TAGS_ENV, TIERS_ENV)}
     result = subprocess.run(
-        [sys.executable, "-c", _COLLECT, str(out)],
+        [sys.executable, "-m", "tests.collect"],
         cwd=REPO_ROOT, env=env, capture_output=True, text=True,
     )
-    assert result.returncode == 0, f"collection failed:\n{result.stdout}\n{result.stderr}"
-    return set(json.loads(out.read_text()))
+    assert result.returncode == 0, f"collection failed:\n{result.stderr}"
+    return {tag for needs in json.loads(result.stdout).values() for tag in needs["tags"]}
 
 
 @source_tree_guard
-def test_every_official_tag_has_an_image_test(tmp_path):
-    missing = set(OFFICIAL_TAGS) - _collected_tags(tmp_path)
+def test_every_official_tag_has_an_image_test():
+    missing = set(OFFICIAL_TAGS) - _collected_tags()
     assert not missing, (
         f"official tags no image test is collected for: {sorted(missing)}. "
         "Add a test that boots the image - promoting a tag to the "

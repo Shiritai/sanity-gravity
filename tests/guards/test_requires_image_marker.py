@@ -108,6 +108,15 @@ def test_target_tags_come_from_the_env(pytester, monkeypatch):
     assert _collected(result) == ["test_runs[cc-none-ssh]", "test_runs[cx-none-ssh]"]
 
 
+def test_an_empty_target_list_leaves_image_tests_without_a_tag(pytester, monkeypatch):
+    """A PR job that built nothing still runs its daemon-only tests."""
+    monkeypatch.setenv(support.TAGS_ENV, "")
+    _project(pytester, _IMAGE_TEST + "\n\ndef test_hermetic():\n    pass\n")
+    result = pytester.runpytest("-rs")
+    result.assert_outcomes(passed=1, skipped=1)
+    result.stdout.fnmatch_lines(["*no target tag with anything in*"])
+
+
 def test_unknown_target_tag_is_a_usage_error(pytester, monkeypatch):
     monkeypatch.setenv(support.TAGS_ENV, "cx-none-shh")
     _project(pytester, _IMAGE_TEST)
