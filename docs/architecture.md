@@ -75,6 +75,11 @@ The CLI chains them via `--build-arg`:
 
 ```bash
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-ag \
+  --build-arg VERSION=1.5.2 \
+  --build-arg KASM_SHA256_DEBIAN_BOOKWORM_AMD64=5f4bfda4… \
+  --build-arg KASM_SHA256_DEBIAN_BOOKWORM_ARM64=b847429c… \
+  --build-arg KASM_SHA256_UBUNTU_NOBLE_AMD64=89a5d1fb… \
+  --build-arg KASM_SHA256_UBUNTU_NOBLE_ARM64=4d680f3d… \
   -f plugins/connectors/kasm/Dockerfile \
   -t sanity-gravity:ag-xfce-kasm plugins/connectors/kasm
 ```

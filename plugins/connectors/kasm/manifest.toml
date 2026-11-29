@@ -11,12 +11,22 @@ api_version = "1"
 # `remote-gui` - it is a descriptive label reserved for forward-compat.
 provides = ["remote-gui"]
 # Upstream ships one KasmVNC deb per distro codename, and the Dockerfile
-# pins a sum for exactly these; tests/plugins/test_base_dimension.py holds
-# the two lists equal.
+# selects a sum below for exactly these; tests/plugins/test_base_dimension.py
+# holds the two lists equal.
 requires = ["display", "ubuntu:noble|debian:bookworm"]
 
 [build]
 dockerfile = "Dockerfile"
+# The KasmVNC GitHub release. Bump it together with the four sums below: each
+# is the sha256 of that release's deb for one distro codename and
+# architecture, checked only when that pair builds.
+version = "1.5.2"
+
+[build.args]
+KASM_SHA256_UBUNTU_NOBLE_AMD64 = "89a5d1fbe9e032b122202be158a2b25f15c97e0a5b8dcf92a5e6835c7b7b2acd"
+KASM_SHA256_UBUNTU_NOBLE_ARM64 = "4d680f3d1eb77fb155ae67af7f9fa25d7fbd38a7f69ae146784c7f738e2eed1a"
+KASM_SHA256_DEBIAN_BOOKWORM_AMD64 = "5f4bfda43e89178782eac37ae463b1d95d16ac5e45da8b7989ec75404e764993"
+KASM_SHA256_DEBIAN_BOOKWORM_ARM64 = "b847429cbcf95736fdd5c3be682eea38cae4d689f012eec9c2d5f221b175d1c2"
 
 [ports.http]
 internal = 8444
