@@ -5,9 +5,9 @@ FROM ${BASE_IMAGE}
 # OpenCode Desktop Agent Layer
 # Installs the OpenCode Desktop app (Electron GUI) from the official GitHub
 # release .deb. Only the desktop variant ships as .deb (amd64 + arm64); the
-# terminal CLI lives in the sibling "oc" plugin. The version is pinned for
-# deterministic builds (same rationale as the pinned Codex tarball); bump the
-# ARG and both SHA256 sums together.
+# terminal CLI lives in the sibling "oc" plugin. The version and both SHA256
+# sums are pinned in the manifest for deterministic builds (same rationale as
+# the pinned Codex tarball).
 #
 # The .deb is installed via apt (not dpkg -i) so its Depends (libgtk-3-0,
 # libnss3, libsecret-1-0, ...) resolve from the base repos. The ALSA lib
@@ -36,16 +36,18 @@ FROM ${BASE_IMAGE}
 # would only add startup noise. The entrypoint hook in rootfs/ seeds the
 # documented config-file opt-out (~/.config/opencode/opencode.json) into the
 # home of the user created at boot, exactly like the oc plugin.
-ARG OPENCODE_DESKTOP_VERSION=1.18.31
+ARG VERSION
+ARG OPENCODE_DESKTOP_SHA256_AMD64
+ARG OPENCODE_DESKTOP_SHA256_ARM64
 RUN arch="$(dpkg --print-architecture)" && \
     case "$arch" in \
         amd64) asset="opencode-desktop-linux-amd64.deb"; \
-               sha="6606cd71bef7ded32ff936029d3fda68ce2148cec69bb6f1b0a3c62ff642f240" ;; \
+               sha="${OPENCODE_DESKTOP_SHA256_AMD64}" ;; \
         arm64) asset="opencode-desktop-linux-arm64.deb"; \
-               sha="4433503efeb792c4a807979cbebe9dd300f32df941c85d203644c706201745df" ;; \
+               sha="${OPENCODE_DESKTOP_SHA256_ARM64}" ;; \
         *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
     esac && \
-    curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${OPENCODE_DESKTOP_VERSION}/${asset}" \
+    curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${VERSION}/${asset}" \
         -o /tmp/opencode.deb && \
     echo "${sha}  /tmp/opencode.deb" | sha256sum -c - && \
     apt-get update && \
