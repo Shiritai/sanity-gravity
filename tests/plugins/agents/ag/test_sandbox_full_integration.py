@@ -37,18 +37,19 @@ class TestSandboxFullIntegration:
         """Verify that Antigravity can use chrome for OAuth login."""
         user = host_env["HOST_USER"]
         
-        # xdg-open spawns the browser in the background and exits immediately with 0.
-        # We inject XDG_CURRENT_DESKTOP and try to find the session DBUS address to ensure xdg-open works 
-        # specifically in headless su shells where session bus is missing in the environment.
+        # Only some desktops hand the URL to a launcher that returns at once
+        # (exo-open on xfce); elsewhere xdg-open runs the browser in the
+        # foreground and holds docker exec open for as long as it lives.
+        # It is started detached, and the browser process is the check.
+        # A temporary session bus stands in for the one a su shell lacks.
         cmd = (
             f"su - {user} -c '"
             "export DISPLAY=:1; "
-            "export XDG_CURRENT_DESKTOP=XFCE; "
-            "export $(dbus-launch); " # Use a temporary session bus if needed
-            "xdg-open https://google.com; echo EXIT_$?'"
+            "export $(dbus-launch); "
+            "setsid -f xdg-open https://google.com >/dev/null 2>&1'"
         )
         res_xdg = docker_cli.exec(desktop_container, cmd)
-        assert "EXIT_0" in res_xdg.stdout, f"xdg-open failed: {res_xdg.stderr}\nStdout: {res_xdg.stdout}"
+        assert res_xdg.returncode == 0, f"xdg-open did not start: {res_xdg.stderr}"
         
         # Verify that the browser was actually launched by xdg-open and is running securely
         # Use a retry loop since browser startup can be slow on emulated/highly-loaded CI environments
