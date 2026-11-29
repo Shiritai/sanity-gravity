@@ -33,6 +33,7 @@ from typing import TypeVar
 import pytest
 
 from sanity_gravity.core.registry import VALID_TAGS, generate_tag_values, get_registry
+from sanity_gravity.domain.naming import Naming
 from sanity_gravity.domain.tags import Tag
 from sanity_gravity.plugins.manifest import KIND_DIRS, TIERS
 
@@ -180,7 +181,6 @@ def uncovered(
         for key, want in claim.items()
         if not actual.get(key, empty) >= want
     }
-# scratch
 
 
 # ---------------------------------------------------------------------------
@@ -292,3 +292,48 @@ def plugin_under_test(path: Path, tests_root: Path) -> tuple[str, str] | None:
     if len(parts) < 3 or parts[0] not in kinds:
         return None
     return kinds[parts[0]], parts[1]
+
+
+# ---------------------------------------------------------------------------
+# The environment compose gives a tag's service
+# ---------------------------------------------------------------------------
+
+#: ``${NAME}`` or ``${NAME:-default}`` whose default holds no reference;
+#: substituting innermost first lets a default be a reference itself.
+_COMPOSE_REF = re.compile(r"\$\{(\w+)(?::-([^${}]*))?\}")
+
+
+def compose_value(value: str, env: Mapping[str, str]) -> str:
+    """One ``[environment]`` value interpolated against ``env`` as compose
+    does: ``:-`` falls back when the name is unset or empty."""
+    while (expanded := _COMPOSE_REF.sub(
+        lambda m: env.get(m[1]) or (m[2] or ""), value,
+    )) != value:
+        value = expanded
+    return value
+
+
+def tag_environment(tag: Tag, env: Mapping[str, str]) -> dict[str, str]:
+    """``env`` plus each of the tag's plugins' ``[environment]``, as the
+    generated compose file would set them.
+
+    A bare ``docker run`` of a tag's image has none of these, and an image
+    whose startup reads one fails: the vnc connector's supervisord cannot
+    expand ``VNC_RESOLUTION`` and exits. Values the caller sets win, the
+    same way a shell variable wins over the manifest default.
+    """
+    registry = get_registry()
+    out = dict(env)
+    for kind, slug in tag_plugins(tag):
+        for name, value in registry.get(kind, slug).environment:
+            out[name] = compose_value(value, env)
+    return out
+
+
+def image_environment(image: str, env: Mapping[str, str]) -> dict[str, str]:
+    """:func:`tag_environment` for an image ref; ``env`` unchanged when the
+    ref names no tag."""
+    repo, _, name = image.partition(":")
+    if repo != Naming.IMAGE_REPO or name not in VALID_TAGS:
+        return dict(env)
+    return tag_environment(Tag.parse(name), env)

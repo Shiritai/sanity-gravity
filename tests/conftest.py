@@ -274,14 +274,16 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
         _unmet(strict, f"{images} not built; run {builds}")
 
 
-@pytest.fixture
+# Class scope matches the parametrization, so a class-scoped fixture that
+# shares one container across a class can take the tag too.
+@pytest.fixture(scope="class")
 def target_tag(request) -> Tag:
     """The target tag this test runs on, from pytest_generate_tests."""
     (name,) = request.param
     return Tag.parse(name)
 
 
-@pytest.fixture
+@pytest.fixture(scope="class")
 def target_tag_pair(request) -> tuple[Tag, Tag]:
     """Two consecutive target tags, for a test that runs two at once."""
     first, second = request.param
@@ -343,6 +345,7 @@ def docker_cli():
                 for host, container in ports.items():
                     cmd += f" -p {host}:{container}"
             
+            env = support.image_environment(image, env or {})
             if env:
                 for k, v in env.items():
                     cmd += f" -e {k}='{v}'"

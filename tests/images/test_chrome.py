@@ -2,6 +2,7 @@ import time
 
 import pytest
 
+from tests import support
 from tests.utils import wait_for_desktop
 
 # The desktop layers install the browser; a headless tag has none.
@@ -21,7 +22,8 @@ class TestChrome:
         # as arguments to `docker run` will let entrypoint.sh set up the environment
         # (machine-id, dbus) and then execute chrome.
 
-        env_flags = " ".join([f"-e {k}='{v}'" for k, v in host_env.items()])
+        env = support.image_environment(image, host_env)
+        env_flags = " ".join([f"-e {k}='{v}'" for k, v in env.items()])
 
         cmd = (
             f"docker run --name {container_name} --rm "
