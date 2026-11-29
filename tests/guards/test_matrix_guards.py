@@ -49,7 +49,7 @@ def _is_test_area(directory: Path) -> bool:
     return False
 
 
-def test_no_test_files_outside_the_two_suites():
+def test_no_test_files_outside_the_four_areas():
     """``testpaths = tests`` collects the whole tree, so a test module
     parked anywhere joins every full run. The directory states which
     unit a test verifies; a module outside the known areas states

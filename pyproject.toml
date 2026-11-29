@@ -26,7 +26,7 @@ test = [
 # test_packaging_contract.py). import-linter appears in both extras on
 # purpose: the hermetic job runs it as a first-class linter, while
 # tests/guards/test_architecture.py embeds it in the suite (no
-# skip-if-not-installed), so every environment that runs the unit suite
+# skip-if-not-installed), so every environment that runs the hermetic tests
 # must be able to execute lint-imports.
 lint = [
     "ruff",

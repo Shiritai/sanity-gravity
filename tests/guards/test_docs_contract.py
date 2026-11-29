@@ -33,7 +33,7 @@ _STALE = (
 # whole section (setup, test preconditions, PR policy) went missing.
 _ANCHORS = (
     'pip install -e',         # editable install; CI installs the same way
-    "requires_image",         # integration precondition marker
+    "requires_image",         # image precondition marker
     "One PR, one base",       # issue-first / no-stacking policy section
 )
 

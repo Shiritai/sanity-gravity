@@ -6,7 +6,7 @@ and fails with the linter's own report pasted into the assertion.
 Deliberately no skip-if-not-installed: a missing lint-imports binary
 must read as red, not as silently waived coverage. import-linter is
 declared in both the lint and test extras precisely so every
-environment that runs the unit suite can execute it (the packaging
+environment that runs the hermetic tests can execute it (the packaging
 contract test pins that).
 
 The ignore_imports lists in [tool.importlinter] are frozen debt and may
