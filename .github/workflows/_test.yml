@@ -69,6 +69,8 @@ jobs:
         env:
           SANITY_REQUIRE_IMAGES: "1" # catches a silently-failed pull/tag loop
           SANITY_DISPOSABLE_HOST: "1" # a GitHub-hosted runner is a fresh VM per job
+          SANITY_TEST_TAGS: ${{ join(fromJSON(inputs.tags), ' ') }} # the tags pulled above
+          SANITY_TEST_TIERS: official
         run: |
           chmod +x ./sanity-cli
           ./sanity-cli test

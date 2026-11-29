@@ -51,6 +51,8 @@ jobs:
         env:
           SANITY_REQUIRE_IMAGES: "1" # a skipped image test here means `build all` produced nothing
           SANITY_DISPOSABLE_HOST: "1" # a GitHub-hosted runner is a fresh VM per job
+          SANITY_TEST_TAGS: ${{ join(fromJSON(inputs.tags), ' ') }} # the tags built above
+          SANITY_TEST_TIERS: official
         run: ./sanity-cli test
 
       - name: Install Trivy CLI

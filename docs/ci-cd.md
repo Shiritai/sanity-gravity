@@ -33,7 +33,7 @@ No workflow that produces a required check filters its trigger by path: a workfl
 
 Triggers on every pull request and every push to `main`, docs-only ones included (the tests read `docs/`, `CONTRIBUTING.md`, and the READMEs).
 
-The `hermetic` job runs `ruff check .`, `lint-imports`, and `pytest -m "not requires_docker"` with `HOME` pointed at an empty temp directory, then fails if the tests left anything in that `HOME` or in the checkout beyond the tool caches, `__pycache__/`, and `sanity_gravity.egg-info/`.
+The `hermetic` job runs `ruff check .`, `lint-imports`, and `pytest -m "not requires_docker"` with `HOME` pointed at an empty temp directory, with `SANITY_TEST_TIERS=official` like every CI test step, then fails if the tests left anything in that `HOME` or in the checkout beyond the tool caches, `__pycache__/`, and `sanity_gravity.egg-info/`.
 
 ## PR Pipeline (`ci-pr.yml`)
 
@@ -50,7 +50,7 @@ setup (discover valid tags via ./sanity-cli list --json;
 
 Each `_build-and-verify.yml` run:
 1. Builds all images locally on a single runner
-2. Runs `pytest` integration tests (`SANITY_DISPOSABLE_HOST=1`: the runner is a fresh VM, so host-changing tests run)
+2. Runs `pytest` integration tests (`SANITY_DISPOSABLE_HOST=1`: the runner is a fresh VM, so host-changing tests run; `SANITY_TEST_TAGS` names the tags just built, so every image test runs on each of them that fits it)
 3. Runs Trivy security scans on all images
 
 **No images are pushed.** The single-runner approach avoids needing to push intermediate images across jobs.
