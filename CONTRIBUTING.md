@@ -78,10 +78,9 @@ round trip rewrites and restarts the `sanity-gravity-proxy` systemd user unit.
 They run only with `SANITY_DISPOSABLE_HOST=1` and are skipped everywhere else.
 Set it only on a machine you can throw away: CI sets it; locally, use a VM.
 
-**Integration tests** run against locally built images. Every file under
-`tests/integration/` declares one of the three markers, or
-`@pytest.mark.no_image` for a hermetic test that says so (a meta-test enforces
-this - "forgot the marker" must be distinguishable from "needs nothing").
+**Integration tests** run against locally built images and declare what they
+need with one of the three markers. A test with no marker is hermetic, and
+`tests/hermetic.py` fails it if it touches docker anyway.
 
 `requires_image` marker semantics:
 

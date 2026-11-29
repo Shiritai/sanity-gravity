@@ -76,7 +76,6 @@ def _docker_exec(container, cmd, user=None):
 # Static tests (no Docker needed)
 # ---------------------------------------------------------------------------
 
-@pytest.mark.no_image
 class TestGracefulShutdownConfig:
     """Verify static configuration for graceful shutdown."""
 

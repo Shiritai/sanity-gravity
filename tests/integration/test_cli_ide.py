@@ -17,8 +17,6 @@ from sanity_gravity.verbs import ide as ide_verb
 from tests.conftest import container_record
 from tests.support import REPO_ROOT as _REPO_ROOT
 
-pytestmark = pytest.mark.no_image
-
 _REPO = str(_REPO_ROOT)
 
 
