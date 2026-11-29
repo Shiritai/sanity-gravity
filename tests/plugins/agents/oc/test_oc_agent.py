@@ -5,7 +5,7 @@ The agent slug is the 2-char ``oc``; the installed binary is
 interaction with the manifest-driven kernel (registry discovery,
 capability solver, tier enumeration). No Docker is involved -- the
 container-side install is covered by
-``tests/integration/test_oc_agent.py``.
+``tests/plugins/agents/oc/test_oc_agent_image.py``.
 """
 from __future__ import annotations
 

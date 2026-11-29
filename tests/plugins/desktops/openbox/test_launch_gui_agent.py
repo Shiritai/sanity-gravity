@@ -13,7 +13,7 @@ name ``antigravity`` belongs to the separate, editor-less "Antigravity
 
 The script is run for real against directories of entry files, one case
 per shape the image can present. The only edit is the applications
-directory, substituted the way ``tests/integration/test_gravity_cli.py``
+directory, substituted the way ``tests/plugins/agents/ag/test_gravity_cli.py``
 substitutes gravity-cli's install paths - so what runs here is the
 shipped text, not a paraphrase of it.
 """

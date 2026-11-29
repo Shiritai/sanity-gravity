@@ -136,9 +136,9 @@ Community-tier agents need no test changes - discovery and tag solving are
 covered generically. If you aim for the official tier, mirror the per-agent
 pattern:
 
-- `tests/unit/test_oc_agent.py` - registry discovery, capability solving,
+- `tests/plugins/agents/oc/test_oc_agent.py` - registry discovery, capability solving,
   and tier expectations; no Docker required.
-- `tests/integration/test_oc_agent.py` - boots the real image and asserts
+- `tests/plugins/agents/oc/test_oc_agent_image.py` - boots the real image and asserts
   the binary is installed and runnable *by the non-root user*. The module
   auto-skips when the image has not been built locally, so the suite stays
   green on machines that never built your agent.

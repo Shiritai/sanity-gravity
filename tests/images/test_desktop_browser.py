@@ -1,6 +1,6 @@
 """The bundled browser, in a built image.
 
-``tests/unit/test_desktop_browser.py`` reads the Dockerfiles and says the
+``tests/plugins/test_desktop_browser.py`` reads the Dockerfiles and says the
 desktop layers run the shared installer. This says the installer worked:
 the binary is there, it starts, and the links that make it *the* browser
 of the session point at it.

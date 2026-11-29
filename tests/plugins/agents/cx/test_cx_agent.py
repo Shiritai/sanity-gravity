@@ -5,7 +5,7 @@ The agent slug is the 2-char ``cx``; the installed binary is still
 interaction with the manifest-driven kernel (registry discovery,
 capability solver, compose env passthrough). No Docker is involved --
 the container-side install is covered by
-``tests/integration/test_cx_agent.py``.
+``tests/plugins/agents/cx/test_cx_agent_image.py``.
 """
 from __future__ import annotations
 

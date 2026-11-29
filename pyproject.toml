@@ -25,7 +25,7 @@ test = [
 # next to the test extra via `pip install -e ".[lint]"` (see
 # test_packaging_contract.py). import-linter appears in both extras on
 # purpose: the hermetic job runs it as a first-class linter, while
-# tests/unit/test_architecture.py embeds it in the suite (no
+# tests/guards/test_architecture.py embeds it in the suite (no
 # skip-if-not-installed), so every environment that runs the unit suite
 # must be able to execute lint-imports.
 lint = [
@@ -89,7 +89,7 @@ also_copy = [
 ]
 
 # Architecture contracts, executable via lint-imports (CI hermetic job) and
-# embedded in the unit suite (tests/unit/test_architecture.py). Config
+# embedded in the suite (tests/guards/test_architecture.py). Config
 # lives here rather than in a separate .importlinter INI: pyproject is
 # already the single config surface (ruff, mutmut), the packaging
 # contract tests parse it with tomllib, and import-linter reads

@@ -64,7 +64,7 @@ COPY rootfs/ /
 # gravity-cli does the install so there is one copy of it: the same
 # script runs `ide update` inside a live sandbox, and the wrapper and
 # .desktop entries a built image carries are therefore the ones
-# tests/integration/test_gravity_cli.py reads. They used to be written
+# tests/plugins/agents/ag/test_gravity_cli.py reads. They used to be written
 # twice - here and there - and the two had already drifted apart.
 RUN t64=t64; if [ "$(. /etc/os-release && echo "$ID")" = "debian" ]; then t64=; fi \
     && apt-get update && apt-get install -y --no-install-recommends \

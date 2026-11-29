@@ -25,7 +25,7 @@ Sanity-Gravity uses a **dual-path CI architecture** to keep PRs clean and releas
 
 ## Required Checks
 
-Branch protection on `main` requires three checks: `hermetic`, `verify-x64 / build-and-verify`, and `verify-arm64 / build-and-verify`. GitHub names a check after its job (`<caller job> / <called job>` for a reusable workflow), so renaming these jobs means changing the branch protection setting too; `tests/unit/test_ci_checks.py` pins the names.
+Branch protection on `main` requires three checks: `hermetic`, `verify-x64 / build-and-verify`, and `verify-arm64 / build-and-verify`. GitHub names a check after its job (`<caller job> / <called job>` for a reusable workflow), so renaming these jobs means changing the branch protection setting too; `tests/guards/test_ci_checks.py` pins the names.
 
 No workflow that produces a required check filters its trigger by path: a workflow skipped that way reports nothing and leaves the check Pending, while a job skipped by `if:` reports Success.
 

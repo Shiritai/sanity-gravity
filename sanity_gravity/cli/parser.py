@@ -292,7 +292,7 @@ def build_parser():
     p_test = subparsers.add_parser("test", help="Run test suite")
     p_test.add_argument(
         "target", nargs="?",
-        help="Specific test target (e.g., tests/test_core.py)",
+        help="Specific test target (e.g., tests/images/test_core.py)",
     )
     p_test.set_defaults(func=test_suite)
 
