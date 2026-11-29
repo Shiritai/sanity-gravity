@@ -10,15 +10,28 @@ and never shells out to ``docker image inspect`` itself.
 ``requires_image`` adds ``requires_docker`` at collection, so
 ``-m "not requires_docker"`` selects every test that needs no daemon.
 
+An image test names no tag: it takes the ``target_tag`` or ``image`` fixture
+(``target_tag_pair`` for two at once), and pytest_generate_tests runs it once on each
+target tag (tests/support.py: ``SANITY_TEST_TAGS``, else every official
+tag plus one tag per non-official plugin) that meets its needs. In
+``tests/plugins/<kind>/<slug>/`` a tag must contain that plugin, and
+``@pytest.mark.tag_provides("display")`` narrows the tags to those whose
+plugins provide every named capability. Each parameter carries
+``requires_image("<tag>")``, so the rules below apply per tag.
+
 A test with none of the three is hermetic, and tests/hermetic.py fails
 it if it runs docker or systemctl or writes outside pytest's temp dirs.
 
+``SANITY_TEST_TIERS`` keeps the named tiers only: an image test takes
+its tag's tier, any other test in a plugin's directory that plugin's,
+and every other test has no tier and always runs.
+
 Locally a missing precondition is a skip carrying the exact build
-command; in CI (``SANITY_REQUIRE_IMAGES=1``) a missing official image
+command; in CI (``SANITY_REQUIRE_IMAGES=1``) a missing target tag's image
 is a failure, because a skip there means the build step produced
-nothing and a green suite would be a lie. Non-official tags
-(community/deprecated) stay skips even under the strict env: CI's
-``build all`` never promises them, so their absence is truthful.
+nothing and a green suite would be a lie. A missing image outside the
+target tags stays a skip even under the strict env: the job never
+promised it, so its absence is truthful.
 ``mutates_host`` tests run only with ``SANITY_DISPOSABLE_HOST=1``, set
 by CI and on throwaway VMs, and skip everywhere else.
 """
@@ -31,16 +44,19 @@ import pkgutil
 import socket
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from hypothesis import HealthCheck, settings
 
 from sanity_gravity.core import proc as _proc
 from sanity_gravity.core.proc import Completed
-from sanity_gravity.core.registry import OFFICIAL_TAGS
+from sanity_gravity.core.registry import get_registry, tag_tier
 from sanity_gravity.domain.errors import CommandError
 from sanity_gravity.domain.naming import Naming
 from sanity_gravity.domain.tags import Tag
+from sanity_gravity.plugins.manifest import TIERS
+from tests import support
 
 pytest_plugins = ["tests.hermetic"]
 
@@ -57,6 +73,13 @@ settings.load_profile("sanity")
 
 _STRICT_ENV = "SANITY_REQUIRE_IMAGES"
 _DISPOSABLE_ENV = "SANITY_DISPOSABLE_HOST"
+
+# The directory this conftest sits in, not REPO_ROOT/tests: the guard
+# tests replay this file in a synthetic tree and need the plugin-directory
+# rule to follow it there.
+_TESTS_ROOT = Path(__file__).resolve().parent
+_TARGETS = pytest.StashKey[tuple[str, ...]]()
+_TIERS = pytest.StashKey["frozenset[str] | None"]()
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -77,6 +100,79 @@ def pytest_configure(config: pytest.Config) -> None:
         "mutates_host: changes host state (systemd units, sockets); runs "
         f"only with {_DISPOSABLE_ENV}=1",
     )
+    config.addinivalue_line(
+        "markers",
+        "tag_provides(*capabilities): an image test runs only on target "
+        "tags whose plugins provide every named capability",
+    )
+    # Read once per session, so a bad value stops the run before any
+    # test does, not once per test.
+    config.stash[_TARGETS] = support.target_tags()
+    config.stash[_TIERS] = support.run_tiers()
+
+
+def _tag_fits(tag: str, plugin: tuple[str, str] | None, needs: set[str]) -> bool:
+    parsed = Tag.parse(tag)
+    if plugin is not None and plugin not in support.tag_plugins(parsed):
+        return False
+    return needs <= support.tag_capabilities(parsed)
+
+
+def _no_tag(why: str) -> list:
+    # One placeholder that skips, so the test still shows up in the
+    # report and stays out of -m "not requires_docker" like its siblings.
+    return [pytest.param(
+        None, id="no-target-tag",
+        marks=(pytest.mark.requires_docker, pytest.mark.skip(reason=why)),
+    )]
+
+
+def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
+    """Run each image test on every target tag that meets its needs."""
+    pair = "target_tag_pair" in metafunc.fixturenames
+    if "target_tag" not in metafunc.fixturenames and not pair:
+        return
+    definition = metafunc.definition
+    # A test that names its own tag keeps it.
+    if definition.get_closest_marker("requires_image") is not None:
+        return
+    plugin = support.plugin_under_test(definition.path, _TESTS_ROOT)
+    needs = {cap for mark in definition.iter_markers("tag_provides") for cap in mark.args}
+    targets = metafunc.config.stash[_TARGETS]
+    tags = [t for t in targets if _tag_fits(t, plugin, needs)]
+    # A pair test gets consecutive tags, so n tags give n-1 pairs and
+    # every tag is in one, at the cost of one extra run per tag rather
+    # than the n*(n-1)/2 of every pair.
+    combos = [(t,) for t in tags] if not pair else list(zip(tags, tags[1:]))
+    if combos:
+        params = [
+            pytest.param(combo, id="+".join(combo), marks=pytest.mark.requires_image(*combo))
+            for combo in combos
+        ]
+    else:
+        wanted = sorted(needs)
+        if plugin is not None:
+            wanted.insert(0, " ".join(plugin))
+        params = _no_tag(
+            f"no {'two target tags' if pair else 'target tag'} with "
+            f"{', '.join(wanted) or 'anything'} in {', '.join(targets)}"
+        )
+    # Class scope lets a class-scoped fixture start one container per tag
+    # for the whole class.
+    metafunc.parametrize(
+        "target_tag_pair" if pair else "target_tag", params, indirect=True, scope="class",
+    )
+
+
+def _tier(item: pytest.Item, tags: list[str]) -> str | None:
+    """The tier a run filters this test by, or None when it has none."""
+    if tags:
+        tiers = [tag_tier(Tag.parse(t)) for t in tags]
+        return max(tiers, key=TIERS.index)
+    plugin = support.plugin_under_test(item.path, _TESTS_ROOT)
+    if plugin is None:
+        return None
+    return get_registry().get(*plugin).tier
 
 
 def pytest_itemcollected(item: pytest.Item) -> None:
@@ -148,6 +244,12 @@ def _strict() -> bool:
 
 def pytest_runtest_setup(item: pytest.Item) -> None:
     """Enforce the declared precondition, at setup time (not at import)."""
+    tags = _declared_tags(item)
+    tiers = item.config.stash[_TIERS]
+    tier = _tier(item, tags)
+    if tiers is not None and tier is not None and tier not in tiers:
+        pytest.skip(f"tier {tier} is not in {support.TIERS_ENV}={','.join(sorted(tiers))}")
+
     # An explicit opt-in, never inferred from CI=true: these tests
     # rewrite and restart the developer's own services.
     if (item.get_closest_marker("mutates_host") is not None
@@ -157,7 +259,6 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
             "(CI, or a throwaway VM)"
         )
 
-    tags = _declared_tags(item)
     needs_docker = tags or item.get_closest_marker("requires_docker") is not None
     if not needs_docker:
         return
@@ -170,25 +271,43 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
     if missing:
         images = ", ".join(_image_ref(t) for t in missing)
         builds = " && ".join(f"./sanity-cli build {t}" for t in missing)
-        # Strict mode only escalates tags the CI build step promises
-        # (the official matrix); a missing community/deprecated image is
-        # a truthful skip everywhere. Single-tag form is byte-identical
-        # to the legacy skipif reason, so the migration is a pure move
-        # of an existing message.
-        promised = strict and any(t in OFFICIAL_TAGS for t in missing)
+        # Strict mode only escalates the target tags, the ones the job
+        # built; any other missing image is a truthful skip everywhere.
+        targets = item.config.stash[_TARGETS]
+        promised = strict and any(t in targets for t in missing)
         _unmet(promised, f"{images} not built; run {builds}")
 
 
 @pytest.fixture
-def image(request) -> str:
-    """The image ref for a test that declared exactly one tag."""
+def target_tag(request) -> Tag:
+    """The target tag this test runs on.
+
+    pytest_generate_tests supplies it; a test that declared exactly one
+    tag itself gets that one.
+    """
+    if hasattr(request, "param"):
+        (name,) = request.param
+        return Tag.parse(name)
     tags = _declared_tags(request.node)
     if len(tags) != 1:
         raise pytest.UsageError(
             f"{request.node.nodeid}: the `image` fixture needs exactly one "
             f"requires_image tag, found {tags or 'none'}; use `images` instead"
         )
-    return _image_ref(tags[0])
+    return Tag.parse(tags[0])
+
+
+@pytest.fixture
+def target_tag_pair(request) -> tuple[Tag, Tag]:
+    """Two consecutive target tags, for a test that runs two at once."""
+    first, second = request.param
+    return Tag.parse(first), Tag.parse(second)
+
+
+@pytest.fixture
+def image(target_tag) -> str:
+    """The image ref of :func:`target_tag`."""
+    return Naming(target_tag).image()
 
 
 @pytest.fixture

@@ -97,11 +97,29 @@ need with one of the three markers. A test with no marker is hermetic, and
   test is **skipped** with an actionable reason -
   `run ./sanity-cli build cx-none-ssh`. You never have to build the whole
   matrix to work on one agent.
-- **In CI (`SANITY_REQUIRE_IMAGES=1`)**: a missing **official-tier** image is a
-  **failure**, not a skip. This is deliberate: a broken build step must not
-  silently turn the integration suite green by skipping everything. Missing
-  community/deprecated images stay skips even in CI - the build matrix never
-  promised them, so their absence is truthful.
+- **In CI (`SANITY_REQUIRE_IMAGES=1`)**: a missing image of a **target tag** is
+  a **failure**, not a skip. This is deliberate: a broken build step must not
+  silently turn the integration suite green by skipping everything. A missing
+  image outside the target tags stays a skip even in CI - the job never
+  promised it, so its absence is truthful.
+
+**Which tags an image test runs on.** An image test names no tag. It takes the
+`target_tag` fixture (a `Tag`) or the `image` fixture (its image ref), or
+`target_tag_pair` for a test that needs two, and the conftest runs it once on every target tag
+that fits it, each run marked `requires_image("<tag>")`:
+
+- In `tests/plugins/<kind>/<slug>/`, a tag fits when it contains that plugin.
+- `@pytest.mark.tag_provides("display")` keeps the tags whose plugins provide
+  every named capability.
+- The target tags are `SANITY_TEST_TAGS` (space- or comma-separated), and by
+  default every official tag plus one tag per community or deprecated plugin,
+  so every plugin's image tests have a tag to run on.
+- A test that needs two tags runs on consecutive target tags: the 1st and 2nd,
+  the 2nd and 3rd, and so on.
+
+`SANITY_TEST_TIERS=official` (CI's setting) keeps only that tier: an image test
+takes its tag's tier, any other test in a plugin's directory that plugin's, and
+the rest always run. Unset, every tier runs.
 
 Build what you need first:
 

@@ -15,16 +15,26 @@ test_requires_image_marker.py replays its source inside a pytester
 session), so it must stay importable standing alone. Not
 test_support.py: test_matrix_guards requires every ``test_*.py`` under
 tests/ to live in a test area, and this is shared by all of them.
+
+The conftest takes the target-tag rules from here for the same reason:
+they are plain functions of the manifests and the environment, and a
+guard can ask them the same question the conftest does.
 """
 from __future__ import annotations
 
 import ast
+import functools
 import os
+import re
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import TypeVar
 
 import pytest
+
+from sanity_gravity.core.registry import VALID_TAGS, generate_tag_values, get_registry
+from sanity_gravity.domain.tags import Tag
+from sanity_gravity.plugins.manifest import KIND_DIRS, TIERS
 
 #: ``<root>/tests/support.py`` -> ``<root>``. Derived once: every guard
 #: that recomputed it hard-coded its own distance to the root, which is
@@ -171,3 +181,108 @@ def uncovered(
         if not actual.get(key, empty) >= want
     }
 # scratch
+
+
+# ---------------------------------------------------------------------------
+# Target tags: which tags an image test runs on, and the tiers a run keeps
+# ---------------------------------------------------------------------------
+
+#: The tags this run tests, space- or comma-separated. CI sets it to the
+#: tags its job built; unset, :func:`default_target_tags` applies.
+TAGS_ENV = "SANITY_TEST_TAGS"
+#: The tiers this run keeps; unset or empty keeps every tier.
+TIERS_ENV = "SANITY_TEST_TIERS"
+
+
+def _words(value: str) -> list[str]:
+    """One env value's items, order kept, duplicates dropped."""
+    return list(dict.fromkeys(re.split(r"[\s,]+", value.strip()))) if value.strip() else []
+
+
+def tag_plugins(tag: Tag) -> tuple[tuple[str, str], ...]:
+    """``(kind, slug)`` for each of a tag's four plugins."""
+    return (
+        ("agent", tag.agent),
+        ("desktop", tag.desktop),
+        ("connector", tag.connector),
+        ("base-image", tag.base),
+    )
+
+
+def tag_capabilities(tag: Tag) -> frozenset[str]:
+    """The union of what a tag's four plugins provide."""
+    registry = get_registry()
+    return frozenset(
+        cap for kind, slug in tag_plugins(tag) for cap in registry.get(kind, slug).provides
+    )
+
+
+@functools.cache
+def default_target_tags() -> tuple[str, ...]:
+    """Every official tag, plus one tag per non-official plugin.
+
+    The extra tag is the first by name among those where the plugin is
+    the only non-official one, so each community or deprecated plugin's
+    image tests have exactly one tag to run on locally and no plugin
+    goes untested. A pure function of the manifests: collection must
+    not depend on which images happen to be built, or ask docker.
+    """
+    registry = get_registry()
+    tags = generate_tag_values()
+    official = [str(t) for t in tags if registry.tag_tier(t) == "official"]
+    extra = []
+    for manifest in registry.all_manifests():
+        if manifest.tier == "official":
+            continue
+        plugin = (manifest.kind, manifest.slug)
+        alone = sorted(
+            str(t) for t in tags
+            if plugin in tag_plugins(t) and all(
+                registry.get(kind, slug).tier == "official"
+                for kind, slug in tag_plugins(t) if (kind, slug) != plugin
+            )
+        )
+        extra += alone[:1]
+    return tuple(official + extra)
+
+
+def target_tags() -> tuple[str, ...]:
+    """The tags this run tests: ``SANITY_TEST_TAGS``, else the default.
+
+    An unknown tag is a usage error: a typo would otherwise leave every
+    image test without a tag and read as a green, empty run.
+    """
+    tags = _words(os.environ.get(TAGS_ENV, ""))
+    if not tags:
+        return default_target_tags()
+    unknown = [t for t in tags if t not in VALID_TAGS]
+    if unknown:
+        raise pytest.UsageError(f"{TAGS_ENV} names unknown tags: {unknown}")
+    return tuple(tags)
+
+
+def run_tiers() -> frozenset[str] | None:
+    """The tiers this run keeps, or None for every tier."""
+    tiers = _words(os.environ.get(TIERS_ENV, ""))
+    unknown = [t for t in tiers if t not in TIERS]
+    if unknown:
+        raise pytest.UsageError(
+            f"{TIERS_ENV} names unknown tiers {unknown}; known: {list(TIERS)}"
+        )
+    return frozenset(tiers) or None
+
+
+def plugin_under_test(path: Path, tests_root: Path) -> tuple[str, str] | None:
+    """``(kind, slug)`` when ``path`` is in ``tests/plugins/<kind>/<slug>/``.
+
+    ``tests_root`` is passed in rather than taken from REPO_ROOT so the
+    conftest can be exercised against a synthetic tree.
+    """
+    try:
+        parts = path.relative_to(tests_root / "plugins").parts
+    except ValueError:
+        return None
+    kinds = {kind_dir: kind for kind, kind_dir in KIND_DIRS.items()}
+    if len(parts) < 3 or parts[0] not in kinds:
+        return None
+    return kinds[parts[0]], parts[1]
