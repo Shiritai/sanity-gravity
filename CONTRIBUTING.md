@@ -152,7 +152,7 @@ Checklist for the common case:
 4. Start at `tier = "community"` (see "Support tiers").
 5. Verify: `./sanity-cli build <your tag>` then `./sanity-cli up -v <your tag>`.
 6. Add image tests under `tests/plugins/<kind>/<slug>/` that take the `image` fixture; they run on every tag with your plugin.
-7. Update `docs/tags.md` (the dimension tables) and the README tag table.
+7. Update `docs/tags.md` (the dimension tables) and the README tag table. An agent or connector row's Version cell is the manifest's `[build].version`, or `unpinned` without one; `tests/guards/test_tags_doc.py` holds the cells equal to the manifests, so name no version in the row's prose.
 
 ## Adding a dimension
 

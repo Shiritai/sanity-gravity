@@ -16,7 +16,7 @@ Two halves, both cheap enough to run without Docker:
   the apt/dpkg-divert machinery the 1.x install needed. The pins are
   read out of the manifest rather than restated here, so a bump is one
   edit; what is asserted is that each pin has a shape upstream cannot
-  silently re-point, and that the docs name the same versions.
+  silently re-point.
 """
 from __future__ import annotations
 
@@ -45,7 +45,6 @@ _CONF_CONSUMERS = (
     _ROOTFS / "etc" / "entrypoint.d" / "10-ag-startup.sh",
     _ROOTFS / "usr" / "local" / "bin" / "chrome-cleanup.sh",
 )
-_TAGS_DOC = REPO_ROOT / "docs" / "tags.md"
 
 #: Spot-check literal, deliberately not the full ag-* list: one desktop
 #: kind each, so a derivation that stopped checking anything still has
@@ -227,16 +226,6 @@ def test_the_download_is_verified_before_it_is_used(gravity_cli, ag_conf,
     assert "gravity-cli ide install" in dockerfile
 
 
-def test_the_pinned_version_is_the_one_the_docs_name(pins):
-    """A pin nobody can read is a pin nobody re-checks. The version in
-    docs/tags.md is what a user compares against upstream's releases
-    page, so it moves with the manifest or this goes red."""
-    version = pins["VERSION"]
-    assert version in _TAGS_DOC.read_text(encoding="utf-8"), (
-        f"docs/tags.md does not name the pinned IDE version {version}"
-    )
-
-
 # -- the agy pin -------------------------------------------------------
 
 
@@ -284,13 +273,6 @@ def test_the_agy_update_url_is_pointed_at_nothing(gravity_cli, ag_conf):
     assert "AGY_RELEASE_OFF=http://127.0.0.1:9" in ag_conf
     assert "export $AGY_RELEASE_ENV=$AGY_RELEASE_OFF" in gravity_cli
     assert '"$AGY_RELEASE_ENV" "$staged/$AGY_EXTENSION_MAIN"' in gravity_cli
-
-
-def test_the_pinned_agy_version_is_the_one_the_docs_name(pins):
-    version = pins["AGY_VERSION"]
-    assert f"agy {version}" in _TAGS_DOC.read_text(encoding="utf-8"), (
-        f"docs/tags.md does not name the pinned agy version {version}"
-    )
 
 
 # -- what the 1.x install left behind ----------------------------------

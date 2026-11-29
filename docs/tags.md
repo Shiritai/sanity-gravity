@@ -8,16 +8,18 @@ Every Sanity-Gravity image is described by a **4-dimensional tag**: `{agent}-{de
 
 The AI tool installed in the sandbox.
 
-| Slug | Name | Tier | Requires GUI | What's Installed |
-|:-----|:-----|:-----|:-------------|:-----------------|
-| `ag` | Antigravity IDE | official | Yes | Antigravity IDE 2.8.0 with agy 1.5.13 (official tarballs, pinned by build id and checksum; the browser comes with the desktop) |
-| `agy` | Antigravity CLI | official | No | Antigravity CLI (official installer) -- Gemini CLI's official successor |
-| `cc` | Claude Code | official | No | Claude Code CLI (official installer) |
-| `cx` | OpenAI Codex CLI | official | No | Codex CLI (static musl `codex` binary, official installer) |
-| `dsh` | DeepSeek Harness | community | No | DeepSeek Harness `dsh` launcher (hash-pinned PyPI runtime wheel, no Node.js) |
-| `gc` | Gemini CLI | deprecated | No | Node.js 22 + `@google/gemini-cli` |
-| `oc` | OpenCode | official | No | OpenCode CLI (single Bun-compiled `opencode` binary, official installer) |
-| `ocd` | OpenCode Desktop | community | Yes | OpenCode Desktop (Electron GUI app, official .deb for amd64/arm64) |
+| Slug | Name | Tier | Version | Requires GUI | What's Installed |
+|:-----|:-----|:-----|:--------|:-------------|:-----------------|
+| `ag` | Antigravity IDE | official | 2.8.0 | Yes | Antigravity IDE with a pinned agy (official tarballs, pinned by build id and checksum; the browser comes with the desktop) |
+| `agy` | Antigravity CLI | official | unpinned | No | Antigravity CLI (official installer) -- Gemini CLI's official successor |
+| `cc` | Claude Code | official | unpinned | No | Claude Code CLI (official installer) |
+| `cx` | OpenAI Codex CLI | official | 0.143.0 | No | Codex CLI (static musl `codex` binary, official installer) |
+| `dsh` | DeepSeek Harness | community | 0.1.5rc1 | No | DeepSeek Harness `dsh` launcher (hash-pinned PyPI runtime wheel, no Node.js) |
+| `gc` | Gemini CLI | deprecated | unpinned | No | Node.js 22 + `@google/gemini-cli` |
+| `oc` | OpenCode | official | 1.19.0 | No | OpenCode CLI (single Bun-compiled `opencode` binary, official installer) |
+| `ocd` | OpenCode Desktop | community | 1.18.31 | Yes | OpenCode Desktop (Electron GUI app, official .deb for amd64/arm64) |
+
+Version is the upstream release the plugin's manifest pins in `[build].version`, which `./sanity-cli list` prints too. **unpinned** means the manifest pins none: the image gets whatever the installer or package repo serves at build time.
 
 > **`ag` pins the IDE and its agent backend.** `ag` installs the standalone Antigravity IDE from Google's official tarball, at the version in the table above, pinned by version and build id and verified against the sha256 Google publishes for that exact artifact; auto-update is off, so a sandbox stays on the build it was built with. The 1.x package this replaced is deprecated and its apt repo froze on 2026-04-16 - the language-server certificate 1.x bundles expired on 2026-09-04, and after that every Agent Manager message was stored and never answered, with no error shown ([#42](https://github.com/Shiritai/sanity-gravity/issues/42)). From 2.6.0 the Agent Manager's backend is agy, a separate CLI the IDE would otherwise download on first use and replace in the background; the image installs a pinned agy the same way (version, build id, the sha512 Google publishes) and points the IDE's own agy downloader at nothing, so the backend stays the one the image was built with. agy also updates itself, but only where its file is writable: run as the sandbox user it cannot replace the root-owned `/usr/local/bin/agy`, while `sudo agy` or a root shell can. `./sanity-cli ide update` moves the IDE and agy together; the update lives in the container, so it lasts until the container is recreated (`down`, then `up`), and a newer image is the lasting upgrade. Sign-in is in-container: the IDE opens Google's page in the bundled browser and the callback comes back over an `antigravity-ide://` link, which the image registers as a URL handler, so nothing is forwarded from the host.
 
@@ -49,11 +51,13 @@ Whether a graphical desktop environment is included.
 
 How you connect to the running container.
 
-| Slug | Name | Requires GUI | Ports |
-|:-----|:-----|:-------------|:------|
-| `kasm` | KasmVNC | Yes | `8444` (HTTPS) |
-| `vnc` | TigerVNC + noVNC | Yes | `5901` (VNC), `6901` (noVNC HTTP) |
-| `ssh` | SSH only | No | `22` (mapped to host `2222`) |
+| Slug | Name | Version | Requires GUI | Ports |
+|:-----|:-----|:--------|:-------------|:------|
+| `kasm` | KasmVNC | 1.5.2 | Yes | `8444` (HTTPS) |
+| `vnc` | TigerVNC + noVNC | unpinned | Yes | `5901` (VNC), `6901` (noVNC HTTP) |
+| `ssh` | SSH only | unpinned | No | `22` (mapped to host `2222`) |
+
+Version means the same as for agents.
 
 ### Bases
 
