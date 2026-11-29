@@ -61,11 +61,12 @@ only_mutate = [
     "sanity_gravity/core/registry.py",
     "sanity_gravity/plugins/manifest.py",
 ]
-# Never the integration suite: a docker-bound run turns minutes into an
+# The hermetic tests, chosen by marker rather than directory, wherever
+# they live. Never a docker-bound test: that turns minutes into an
 # overnight job and imports flakiness as "survived".
-pytest_add_cli_args_test_selection = ["tests/unit"]
+pytest_add_cli_args_test_selection = ["-m", "not requires_docker"]
 # mutmut copies source_paths, tests/ and pyproject.toml on its own;
-# everything else the unit suite reads from the repo root must tag
+# everything else the hermetic tests read from the repo root must tag
 # along, or the clean run fails on the missing file and no mutant is
 # checked: pytest.ini (suite config), plugins/ (manifests the registry
 # discovers), sandbox/ (layer Dockerfiles the planner stats), .github/
