@@ -166,6 +166,20 @@ def test_runs(image):
     assert _collected(result) == ["test_runs[cx-xfce-kasm]"]
 
 
+def test_an_unknown_capability_is_a_usage_error(pytester, monkeypatch):
+    monkeypatch.setenv(support.TAGS_ENV, "cx-xfce-kasm")
+    _project(pytester, """
+import pytest
+
+@pytest.mark.tag_provides("remote_gui")
+def test_runs(image):
+    pass
+""")
+    result = pytester.runpytest()
+    assert result.ret != 0
+    result.stdout.fnmatch_lines(["*tag_provides names unknown capabilities*remote_gui*"])
+
+
 def test_a_pair_test_puts_every_tag_in_a_pair(pytester, monkeypatch):
     monkeypatch.setenv(support.TAGS_ENV, "cx-none-ssh cc-none-ssh oc-none-ssh")
     _project(pytester, """

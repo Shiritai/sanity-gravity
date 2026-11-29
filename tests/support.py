@@ -218,6 +218,12 @@ def tag_capabilities(tag: Tag) -> frozenset[str]:
 
 
 @functools.cache
+def known_capabilities() -> frozenset[str]:
+    """Every capability some plugin provides."""
+    return frozenset(cap for m in get_registry().all_manifests() for cap in m.provides)
+
+
+@functools.cache
 def default_target_tags() -> tuple[str, ...]:
     """Every official tag, plus one tag per non-official plugin.
 

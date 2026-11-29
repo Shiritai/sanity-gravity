@@ -138,6 +138,14 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
         return
     plugin = support.plugin_under_test(definition.path, _TESTS_ROOT)
     needs = {cap for mark in definition.iter_markers("tag_provides") for cap in mark.args}
+    # A misspelt capability fits no tag, and the test would skip in every
+    # run, strict CI included, instead of failing once here.
+    unknown = sorted(needs - support.known_capabilities())
+    if unknown:
+        raise pytest.UsageError(
+            f"{definition.nodeid}: tag_provides names unknown capabilities "
+            f"{unknown}; known: {sorted(support.known_capabilities())}"
+        )
     targets = metafunc.config.stash[_TARGETS]
     tags = [t for t in targets if _tag_fits(t, plugin, needs)]
     # A pair test gets consecutive tags, so n tags give n-1 pairs and
