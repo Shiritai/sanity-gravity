@@ -81,6 +81,8 @@ docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-ag \
 
 The root layer's `BASE_IMAGE` is the digest-pinned upstream image in its base plugin's `[build].version` (e.g. `ubuntu:24.04@sha256:…`); every other layer gets its parent layer's image. `sandbox/Dockerfile.base` has no default for it, so a build without `--build-arg` fails instead of picking a distro.
 
+Every other pin a layer needs (an upstream version, a build id, a checksum) also lives in its plugin's manifest and reaches its Dockerfile as a `--build-arg`, after `BASE_IMAGE`: the `[build].version` of a non-base plugin as `VERSION`, then each `[build.args]` entry by name in sorted order. The Dockerfile declares each one as an `ARG` without a default, so bumping a pin edits only the manifest.
+
 A base plugin's manifest points its build context at the shared `sandbox/` tree (so the Dockerfile can `COPY rootfs /`); the other plugin layers each use **their own directory** as the context, keeping the build hash deterministic and limiting each layer's visibility to its own files.
 
 ## Cache Behavior

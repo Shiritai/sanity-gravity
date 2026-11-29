@@ -18,11 +18,13 @@ from sanity_gravity.domain.tags import Tag
 class LayerBinding:
     """Where a layer's Dockerfile and build context are. A root layer
     has no parent to build FROM, so it also carries ``from_image``; a
-    non-root layer leaves it None."""
+    non-root layer leaves it None. ``build_args`` are the layer's own
+    pins as (name, value) pairs, in command-line order."""
 
     dockerfile: str
     context: str
     from_image: str | None = None
+    build_args: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)

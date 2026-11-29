@@ -181,3 +181,46 @@ def test_missing_base_plugin_is_a_layer_error(tmp_path, monkeypatch):
     assert build_hooks._bind(LayerRef.of_desktop("ubuntu", "none")).context == str(desktop.resolve())
     with pytest.raises(LayerError, match="No base-image plugin 'ubuntu'"):
         build_hooks._bind(LayerRef.of_base("ubuntu"))
+
+
+def test_manifest_pins_reach_the_command_line(tmp_path, monkeypatch):
+    """A base's version is its FROM; any other layer's travels as
+    VERSION, ahead of its [build.args] sorted by name, so reordering a
+    manifest leaves the command unchanged."""
+    import sanity_gravity.hooks.build as build_hooks
+    from sanity_gravity.domain.plan import plan
+    from sanity_gravity.plugins.registry import PluginRegistry
+
+    pin = "ubuntu:24.04@sha256:" + "0" * 64
+    manifests = {
+        ("base-images", "ubuntu"):
+            f'kind = "base-image"\ndefault = true\n[build]\nversion = "{pin}"\n',
+        ("desktops", "none"): 'kind = "desktop"\n[build]\n',
+        ("agents", "x"):
+            'kind = "agent"\n[build]\nversion = "1.2.3"\n'
+            '[build.args]\nZ_SUM = "z"\nA_SUM = "a"\n',
+    }
+    for (kind_dir, slug), body in manifests.items():
+        d = tmp_path / kind_dir / slug
+        d.mkdir(parents=True)
+        (d / "Dockerfile").write_text("ARG BASE_IMAGE\nFROM ${BASE_IMAGE}\n")
+        head, build = body.split("[build]\n", 1)
+        (d / "manifest.toml").write_text(
+            f'[plugin]\nslug = "{slug}"\nname = "x"\napi_version = "1"\n{head}'
+            f'[build]\ndockerfile = "Dockerfile"\n{build}'
+        )
+    reg = PluginRegistry.from_dir(tmp_path)
+    monkeypatch.setattr(build_hooks, "get_registry", lambda: reg)
+
+    ctx = BuildContext(targets=[], reporter=Reporter(sinks=[], run_id="test"))
+    ctx.plan = plan((LayerRef.of_agent("ubuntu", "none", "x"),), bind=build_hooks._bind)
+    build_hooks.build_layers(ctx)
+
+    def build_args(argv):
+        return [argv[i + 1] for i, a in enumerate(argv) if a == "--build-arg"]
+
+    assert [build_args(a.argv) for a in ctx.actions] == [
+        [f"BASE_IMAGE={pin}"],
+        ["BASE_IMAGE=sanity-gravity:_ubuntu"],
+        ["BASE_IMAGE=sanity-gravity:_ubuntu-none", "VERSION=1.2.3", "A_SUM=a", "Z_SUM=z"],
+    ]
