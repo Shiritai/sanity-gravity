@@ -49,10 +49,9 @@ DOCS_ONLY_PATTERNS = (
 #: The repo's own rules: they read source and workflows, never an image.
 _GUARDS = "tests/guards/"
 
-#: Test modules of the kernel. tests/unit and tests/integration hold them
-#: until they move into tests/kernel/<layer>/. Anything else in those
-#: directories (``__init__.py``, a shared helper) is "anything else".
-_KERNEL_TEST = re.compile(r"tests/(?:unit|integration|kernel)/(?:[^/]+/)*test_[^/]*\.py")
+#: Test modules of the kernel, in tests/kernel/<layer>/. Anything else
+#: there (``__init__.py``, a shared helper) is "anything else".
+_KERNEL_TEST = re.compile(r"tests/kernel/(?:[^/]+/)*test_[^/]*\.py")
 
 #: A path inside one plugin's directory, or inside its test directory.
 _PLUGIN_PATH = re.compile(r"(?:tests/)?plugins/(?P<kind_dir>[^/]+)/(?P<slug>[^/]+)/.+")

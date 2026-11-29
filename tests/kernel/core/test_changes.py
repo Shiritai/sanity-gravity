@@ -35,8 +35,8 @@ BUILDS_ALL = (
     "tests/images/test_core.py",
     "tests/conftest.py",
     # Not test modules, so not read through collection.
-    "tests/unit/__init__.py",
-    "tests/integration/conftest.py",
+    "tests/kernel/__init__.py",
+    "tests/kernel/cli/conftest.py",
     # Cross-plugin contracts sit above any one plugin's directory.
     "tests/plugins/test_desktop_session_contract.py",
     # Patterns are anchored at the repo root, as in GitHub's filters: a
@@ -97,7 +97,7 @@ def test_any_other_path_builds_every_candidate(path):
 
 
 def test_a_kernel_test_with_image_tests_builds_the_tags_they_reach():
-    path = "tests/integration/test_cli.py"
+    path = "tests/kernel/cli/test_cli.py"
     reached = [t for t in CANDIDATES if str(t) in ("cx-none-ssh", "ag-xfce-kasm")]
     reach = {path: KernelNeeds(frozenset(reached), verify=True)}
     tags = _build(path, kernel=reach)
@@ -106,14 +106,14 @@ def test_a_kernel_test_with_image_tests_builds_the_tags_they_reach():
 
 
 def test_a_kernel_test_needing_only_the_daemon_builds_nothing_but_runs_verify():
-    path = "tests/integration/test_cli_restart.py"
+    path = "tests/kernel/verbs/test_cli_restart.py"
     reach = {path: KernelNeeds(verify=True)}
     assert _build(path, kernel=reach) == ()
     assert verify_runs([path], (), reach) is True
 
 
 def test_a_hermetic_kernel_test_builds_nothing_and_skips_verify():
-    path = "tests/unit/test_tiers.py"
+    path = "tests/kernel/plugins/test_tiers.py"
     reach = {path: KernelNeeds()}
     assert _build(path, kernel=reach) == ()
     assert verify_runs([path], (), reach) is False
@@ -148,8 +148,8 @@ def _entry(stdin: str, *args: str) -> str:
 
 
 def test_entry_point_lists_the_changed_kernel_tests():
-    stdin = "docs/a.md\ntests/integration/test_cli.py\ntests/unit/__init__.py\n"
-    assert _entry(stdin, "kernel-tests") == "tests/integration/test_cli.py\n"
+    stdin = "docs/a.md\ntests/kernel/cli/test_cli.py\ntests/kernel/__init__.py\n"
+    assert _entry(stdin, "kernel-tests") == "tests/kernel/cli/test_cli.py\n"
 
 
 @pytest.mark.parametrize(
@@ -157,8 +157,8 @@ def test_entry_point_lists_the_changed_kernel_tests():
     [
         ("docs/tags.md\nREADME.md\n", {}, [], "false"),
         ("plugins/agents/ag/Dockerfile\n", {}, ["ag-xfce-kasm", "ag-xfce-ssh", "ag-xfce-vnc"], "true"),
-        ("tests/integration/test_cli_proxy.py\n",
-         {"tests/integration/test_cli_proxy.py": {"tags": [], "verify": True}}, [], "true"),
+        ("tests/kernel/verbs/test_cli_proxy.py\n",
+         {"tests/kernel/verbs/test_cli_proxy.py": {"tags": [], "verify": True}}, [], "true"),
         ("\n", {}, NAMES, "true"),
     ],
     ids=["docs-only", "plugin", "daemon-only", "empty"],

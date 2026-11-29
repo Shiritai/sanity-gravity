@@ -117,7 +117,7 @@ def test_build_command_sequences_are_golden():
         pytest.skip("golden fixture regenerated; review the diff before committing")
     assert FIXTURE.exists(), (
         "no golden fixture; generate one on KNOWN-GOOD code with "
-        "SANITY_UPDATE_GOLDEN=1 pytest tests/unit/test_build_golden.py"
+        "SANITY_UPDATE_GOLDEN=1 pytest tests/kernel/hooks/test_build_golden.py"
     )
     expected = _parse(FIXTURE.read_text(encoding="utf-8"))
     for key in sorted(set(expected) | set(recorded)):

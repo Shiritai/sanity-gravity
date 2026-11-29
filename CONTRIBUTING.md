@@ -52,7 +52,7 @@ A test's directory says which unit it verifies:
 | `tests/plugins/` | Contracts across plugins, such as every `display` plugin shipping a session launcher |
 | `tests/images/` | `sandbox/` and what every tag must do: boot, user mapping, the browser |
 | `tests/guards/` | The repo's own rules, read from source, workflows and docs, and the test machinery itself |
-| `tests/unit/`, `tests/integration/` | The `sanity_gravity/` package |
+| `tests/kernel/<layer>/` | The `sanity_gravity/` package, one directory per layer (`domain/`, `core/`, ..., `cli/`): a file sits in the layer of the module it verifies |
 
 A test says what it needs from the host with one of three markers:
 

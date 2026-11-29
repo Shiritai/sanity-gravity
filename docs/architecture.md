@@ -231,6 +231,7 @@ in the `sanity_gravity/` package next to it:
 sanity_gravity/
 ├── cli/         # argparse setup + entry point + dispatch
 ├── verbs/       # one file per CLI verb (build, up, down, status, …)
+├── hooks/       # builtin phase hooks of the build, up, lifecycle and snapshot verbs
 ├── core/        # microkernel: orchestrator, eventbus, reporter, command
 ├── domain/      # pure data: Tag, Phase, capability solver
 │   └── events.py  # event hierarchy emitted by Reporter
@@ -240,13 +241,11 @@ sanity_gravity/
 └── infra/       # I/O implementations (proxy_manager, …)
 ```
 
-Layer rules (enforced by code review, not yet by import-linter):
+Layer rules, enforced by import-linter (contracts in `pyproject.toml`, run by `lint-imports` in CI's hermetic job and by `tests/guards/test_architecture.py`):
 
-- `domain/` imports nothing else in the package (pure).
-- `core/` may import from `domain/`.
-- `compose/`, `plugins/`, `effects/` may import from `core/` and `domain/`.
-- `verbs/` may import from anywhere except `cli/`.
-- `cli/` is the entry layer; it imports `verbs/` and dispatches.
+- The nine layers, top to bottom: `cli`, `verbs`, `hooks`, `compose`, `infra`, `core`, `effects`, `plugins`, `domain`. A module imports only from layers below its own; the upward imports still left are listed in `pyproject.toml` as frozen debt.
+- Every module sits in one of the layers: the package root holds only `__init__.py` and `__main__.py`.
+- `domain/` imports nothing else in the package, nor `subprocess`, `os` or `sys`.
+- Only `core/proc.py`, the process boundary, imports `subprocess`; the exceptions are listed in `pyproject.toml`.
 
-Tests live under `tests/unit/` (no Docker required) and `tests/integration/`
-(spin up real containers).
+Tests of the package live under `tests/kernel/<layer>/`, one directory per layer; CONTRIBUTING.md ("Running tests") describes the four test areas.

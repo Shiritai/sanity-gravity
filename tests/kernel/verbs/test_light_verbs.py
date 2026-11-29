@@ -312,7 +312,7 @@ class TestTestSuiteVerb:
         with patch("pytest.main", return_value=0), \
              patch.object(ts_mod, "print_header"):
             # Must complete without raising.
-            ts_mod.test_suite(argparse.Namespace(target="tests/unit"))
+            ts_mod.test_suite(argparse.Namespace(target="tests/kernel"))
 
     def test_pytest_args_reload_exactly_what_the_suite_uses(self):
         """Pin the argv actually handed to pytest.main: autoload is
@@ -327,9 +327,9 @@ class TestTestSuiteVerb:
             ts_mod.test_suite(argparse.Namespace(target=None))
             assert main.call_args[0][0] == ["-v", "-p", "hypothesispytest"]
 
-            ts_mod.test_suite(argparse.Namespace(target="tests/unit"))
+            ts_mod.test_suite(argparse.Namespace(target="tests/kernel"))
             assert main.call_args[0][0] == [
-                "-v", "-p", "hypothesispytest", "tests/unit",
+                "-v", "-p", "hypothesispytest", "tests/kernel",
             ]
 
     def test_plugin_load_failure_is_an_expected_error(self):
