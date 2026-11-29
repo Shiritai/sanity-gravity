@@ -53,7 +53,7 @@ def _write_default_base(root: Path) -> None:
         f'[plugin]\nslug = "{DEFAULT_BASE}"\nname = "base"\n'
         f'kind = "base-image"\napi_version = "1"\ndefault = true\n'
         f'[build]\ndockerfile = "Dockerfile"\n'
-        f'from = "ubuntu:24.04@sha256:{"0" * 64}"\n'
+        f'version = "ubuntu:24.04@sha256:{"0" * 64}"\n'
     )
     (slug_dir / "Dockerfile").write_text("FROM scratch\n")
 

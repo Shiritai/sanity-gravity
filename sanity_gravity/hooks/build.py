@@ -63,7 +63,7 @@ def _bind(ref: LayerRef) -> LayerBinding:
     return LayerBinding(
         dockerfile=str(manifest.dockerfile_path),
         context=str(manifest.context_path),
-        from_image=manifest.from_ref,
+        from_image=manifest.version,
     )
 
 

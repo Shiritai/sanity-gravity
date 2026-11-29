@@ -79,7 +79,7 @@ docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-ag \
   -t sanity-gravity:ag-xfce-kasm plugins/connectors/kasm
 ```
 
-The root layer's `BASE_IMAGE` is the digest-pinned upstream image in its base plugin's `[build].from` (e.g. `ubuntu:24.04@sha256:…`); every other layer gets its parent layer's image. `sandbox/Dockerfile.base` has no default for it, so a build without `--build-arg` fails instead of picking a distro.
+The root layer's `BASE_IMAGE` is the digest-pinned upstream image in its base plugin's `[build].version` (e.g. `ubuntu:24.04@sha256:…`); every other layer gets its parent layer's image. `sandbox/Dockerfile.base` has no default for it, so a build without `--build-arg` fails instead of picking a distro.
 
 A base plugin's manifest points its build context at the shared `sandbox/` tree (so the Dockerfile can `COPY rootfs /`); the other plugin layers each use **their own directory** as the context, keeping the build hash deterministic and limiting each layer's visibility to its own files.
 
@@ -149,9 +149,9 @@ sandbox/
 plugins/                        # Manifest-driven extension point (PR #6)
 ├── base-images/
 │   ├── ubuntu/                 # Layer 1: Ubuntu 24.04 (default)
-│   │   └── manifest.toml       #   [build].from = pinned ubuntu:24.04, provides=[ubuntu:noble]
+│   │   └── manifest.toml       #   [build].version = pinned ubuntu:24.04, provides=[ubuntu:noble]
 │   └── debian/                 # Layer 1: Debian 12 (bookworm)
-│       └── manifest.toml       #   [build].from = pinned debian:12-slim, provides=[debian:bookworm], tier=community
+│       └── manifest.toml       #   [build].version = pinned debian:12-slim, provides=[debian:bookworm], tier=community
 ├── desktops/
 │   ├── xfce/                   # Layer 2: XFCE4 desktop
 │   │   ├── manifest.toml       #   provides=[display]

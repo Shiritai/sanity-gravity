@@ -444,7 +444,7 @@ def test_near_miss_api_version_gets_an_exact_string_hint(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# base-image kind: [build].from / [build].context / [plugin].default.
+# base-image kind: [build].version / [build].context / [plugin].default.
 # ---------------------------------------------------------------------------
 
 
@@ -470,39 +470,51 @@ def _write_base_plugin(root: Path, body: str, slug: str = "deb") -> Path:
 
 
 def test_base_image_kind_accepted(tmp_path):
-    """kind = "base-image" parses; from/context/default surface with
+    """kind = "base-image" parses; version/context/default surface with
     their defaults."""
     path = _write_base_plugin(
         tmp_path,
-        _MINIMAL_BASE + f'[build]\ndockerfile = "Dockerfile"\nfrom = "{_PIN}"\n',
+        _MINIMAL_BASE + f'[build]\ndockerfile = "Dockerfile"\nversion = "{_PIN}"\n',
     )
     m = load_manifest(path)
     assert m.kind == "base-image"
-    assert m.from_ref == _PIN
+    assert m.version == _PIN
     assert m.context == "."
     assert m.context_path == path.parent.resolve()
     assert m.is_default is False
 
 
-def test_base_image_requires_from(tmp_path):
+def test_base_image_requires_version(tmp_path):
     """A base-image layer is a build-graph root: its upstream ref must
     come from data, not from an ARG default inside the Dockerfile."""
     path = _write_base_plugin(
         tmp_path, _MINIMAL_BASE + '[build]\ndockerfile = "Dockerfile"\n'
     )
-    with pytest.raises(ManifestError, match=r"from is required for kind 'base-image'"):
+    with pytest.raises(ManifestError, match=r"version is required for kind 'base-image'"):
         load_manifest(path)
 
 
-def test_from_rejected_on_agent(tmp_path):
+def test_version_rejected_on_agent(tmp_path):
     """Non-root kinds get their parent from the build plan; a pinned
     upstream ref on an agent would be dead-but-plausible data."""
     path = _write(
         tmp_path,
-        _PLUGIN + f'[build]\ndockerfile = "Dockerfile"\nfrom = "{_PIN}"\n',
+        _PLUGIN + f'[build]\ndockerfile = "Dockerfile"\nversion = "{_PIN}"\n',
     )
     with pytest.raises(ManifestError, match="pin an upstream"):
         load_manifest(path)
+
+
+@pytest.mark.parametrize("header", [_MINIMAL_BASE, _PLUGIN], ids=["base", "agent"])
+def test_from_rejected_naming_version(tmp_path, header):
+    """[build].from is gone on every kind; the error names the field
+    that holds the upstream image now, so the fix is one rename."""
+    path = _write_base_plugin(
+        tmp_path,
+        header + f'[build]\ndockerfile = "Dockerfile"\nfrom = "{_PIN}"\n',
+    )
+    msg = _assert_rejected(path, r"\[build\]\.from: not a \[build\] key")
+    assert "[build].version" in msg
 
 
 @pytest.mark.parametrize(
@@ -521,12 +533,12 @@ def test_from_rejected_on_agent(tmp_path):
         f"debian:12-slim@sha512:{'0' * 64}",          # wrong algorithm
     ],
 )
-def test_from_pin_rejects_lookalikes(tmp_path, bad):
+def test_version_pin_rejects_lookalikes(tmp_path, bad):
     """A pin is the error message's promise: name:tag followed by an
     anchored @sha256:<exactly 64 lowercase hex>, nothing around it."""
     path = _write_base_plugin(
         tmp_path,
-        _MINIMAL_BASE + f'[build]\ndockerfile = "Dockerfile"\nfrom = "{bad}"\n',
+        _MINIMAL_BASE + f'[build]\ndockerfile = "Dockerfile"\nversion = "{bad}"\n',
     )
     with pytest.raises(ManifestError, match="digest-pinned"):
         load_manifest(path, repo_root=tmp_path)
@@ -537,16 +549,16 @@ def test_from_pin_rejects_lookalikes(tmp_path, bad):
     tag=st.from_regex(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,16}", fullmatch=True),
     digest=st.text(alphabet="0123456789abcdef", min_size=64, max_size=64),
 )
-def test_from_pin_accepts_well_formed_refs(tmp_path_factory, name, tag, digest):
+def test_version_pin_accepts_well_formed_refs(tmp_path_factory, name, tag, digest):
     """Property: every name:tag@sha256:<64 lowercase hex> loads, and the
-    parsed from_ref round-trips verbatim."""
+    parsed version round-trips verbatim."""
     tmp = tmp_path_factory.mktemp("pin")
     ref = f"{name}:{tag}@sha256:{digest}"
     path = _write_base_plugin(
         tmp,
-        _MINIMAL_BASE + f'[build]\ndockerfile = "Dockerfile"\nfrom = "{ref}"\n',
+        _MINIMAL_BASE + f'[build]\ndockerfile = "Dockerfile"\nversion = "{ref}"\n',
     )
-    assert load_manifest(path, repo_root=tmp).from_ref == ref
+    assert load_manifest(path, repo_root=tmp).version == ref
 
 
 def test_context_upward_hop_inside_repo_accepted(tmp_path):
@@ -557,7 +569,7 @@ def test_context_upward_hop_inside_repo_accepted(tmp_path):
     path = _write_base_plugin(
         tmp_path,
         _MINIMAL_BASE
-        + f'[build]\ndockerfile = "Dockerfile"\nfrom = "{_PIN}"\n'
+        + f'[build]\ndockerfile = "Dockerfile"\nversion = "{_PIN}"\n'
         'context = "../_shared"\n',
     )
     m = load_manifest(path, repo_root=tmp_path)
@@ -569,7 +581,7 @@ def test_context_absolute_rejected(tmp_path):
     path = _write_base_plugin(
         tmp_path,
         _MINIMAL_BASE
-        + f'[build]\ndockerfile = "Dockerfile"\nfrom = "{_PIN}"\n'
+        + f'[build]\ndockerfile = "Dockerfile"\nversion = "{_PIN}"\n'
         'context = "/etc"\n',
     )
     with pytest.raises(ManifestError, match="must be relative, not absolute"):
@@ -582,7 +594,7 @@ def test_context_escaping_repo_rejected(tmp_path):
     path = _write_base_plugin(
         tmp_path,
         _MINIMAL_BASE
-        + f'[build]\ndockerfile = "Dockerfile"\nfrom = "{_PIN}"\n'
+        + f'[build]\ndockerfile = "Dockerfile"\nversion = "{_PIN}"\n'
         'context = "../../../.."\n',
     )
     with pytest.raises(ManifestError, match="outside the allowed root"):
@@ -598,7 +610,7 @@ def test_shared_dockerfile_upward_hop_accepted(tmp_path):
     path = _write_base_plugin(
         tmp_path,
         _MINIMAL_BASE
-        + f'[build]\ndockerfile = "../_shared/os-base.Dockerfile"\nfrom = "{_PIN}"\n',
+        + f'[build]\ndockerfile = "../_shared/os-base.Dockerfile"\nversion = "{_PIN}"\n',
     )
     m = load_manifest(path, repo_root=tmp_path)
     assert m.dockerfile_path == (shared / "os-base.Dockerfile").resolve()
@@ -608,7 +620,7 @@ def test_shared_dockerfile_upward_hop_accepted(tmp_path):
 def test_dockerfile_absolute_rejected(tmp_path):
     path = _write_base_plugin(
         tmp_path,
-        _MINIMAL_BASE + f'[build]\ndockerfile = "/etc/Dockerfile"\nfrom = "{_PIN}"\n',
+        _MINIMAL_BASE + f'[build]\ndockerfile = "/etc/Dockerfile"\nversion = "{_PIN}"\n',
     )
     with pytest.raises(ManifestError, match="must be relative, not absolute"):
         load_manifest(path)
@@ -618,7 +630,7 @@ def test_dockerfile_escaping_repo_rejected(tmp_path):
     path = _write_base_plugin(
         tmp_path,
         _MINIMAL_BASE
-        + f'[build]\ndockerfile = "../../../../Dockerfile"\nfrom = "{_PIN}"\n',
+        + f'[build]\ndockerfile = "../../../../Dockerfile"\nversion = "{_PIN}"\n',
     )
     with pytest.raises(ManifestError, match="outside the allowed root"):
         load_manifest(path, repo_root=tmp_path)
@@ -630,7 +642,7 @@ def test_upward_hop_without_boundary_fails_closed(tmp_path):
     p = tmp_path / "manifest.toml"
     p.write_text(
         _MINIMAL_BASE
-        + f'[build]\ndockerfile = "{"../" * 12}etc/passwd"\nfrom = "{_PIN}"\n'
+        + f'[build]\ndockerfile = "{"../" * 12}etc/passwd"\nversion = "{_PIN}"\n'
     )
     with pytest.raises(ManifestError, match="outside the allowed root"):
         load_manifest(p)
@@ -643,7 +655,7 @@ def test_base_image_rejects_runtime_sections(tmp_path, section):
     path = _write_base_plugin(
         tmp_path,
         _MINIMAL_BASE
-        + f'[build]\ndockerfile = "Dockerfile"\nfrom = "{_PIN}"\n[{section}]\n',
+        + f'[build]\ndockerfile = "Dockerfile"\nversion = "{_PIN}"\n[{section}]\n',
     )
     with pytest.raises(ManifestError, match=rf"cannot declare \['{section.split('.')[0]}'\]"):
         load_manifest(path)
@@ -654,7 +666,7 @@ def test_default_true_on_official_accepted(tmp_path):
         tmp_path,
         _MINIMAL_BASE
         + 'default = true\n'
-        + f'[build]\ndockerfile = "Dockerfile"\nfrom = "{_PIN}"\n',
+        + f'[build]\ndockerfile = "Dockerfile"\nversion = "{_PIN}"\n',
     )
     m = load_manifest(path)
     assert m.is_default is True
@@ -666,7 +678,7 @@ def test_default_wrong_type_rejected(tmp_path):
         tmp_path,
         _MINIMAL_BASE
         + 'default = "yes"\n'
-        + f'[build]\ndockerfile = "Dockerfile"\nfrom = "{_PIN}"\n',
+        + f'[build]\ndockerfile = "Dockerfile"\nversion = "{_PIN}"\n',
     )
     with pytest.raises(ManifestError, match="expected bool"):
         load_manifest(path)
@@ -679,7 +691,7 @@ def test_default_on_community_rejected(tmp_path):
         tmp_path,
         _MINIMAL_BASE
         + 'tier = "community"\ndefault = true\n'
-        + f'[build]\ndockerfile = "Dockerfile"\nfrom = "{_PIN}"\n',
+        + f'[build]\ndockerfile = "Dockerfile"\nversion = "{_PIN}"\n',
     )
     with pytest.raises(ManifestError, match='must be tier = "official"'):
         load_manifest(path)

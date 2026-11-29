@@ -61,7 +61,7 @@ def _write_base(plugins: Path, slug: str, tier: str = "official") -> None:
         f'[plugin]\nslug = "{slug}"\nname = "{slug}"\nkind = "base-image"\n'
         f'api_version = "1"\ntier = "{tier}"\n{default}'
         f'[build]\ndockerfile = "Dockerfile"\n'
-        f'from = "{slug}:1@sha256:{"0" * 64}"\n'
+        f'version = "{slug}:1@sha256:{"0" * 64}"\n'
     )
     (slug_dir / "Dockerfile").write_text("FROM scratch\n")
 
