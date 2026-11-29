@@ -200,7 +200,7 @@ its layers.
 reviewable change that must come with: an integration smoke test and a passing
 local `build` + `up`.
 
-Two guards in `tests/guards/test_matrix_guards.py` keep official-tier coverage honest: `KNOWN_UNTESTED_OFFICIAL_TAGS` (official tags without an integration reference - add a test, then delete the entry; never add one) and a lint that forbids prefix- or suffix-matching tag lists (`t.startswith("ag-")` goes silently blind the moment another dimension prefixes the tag, `t.endswith("-ssh")` the moment a tag spells out its base - filter via `resolve_tag(t).<dim>` instead).
+Two guards in `tests/guards/test_matrix_guards.py` keep official-tier coverage honest: every official tag must have at least one image test that collection reaches and a lint that forbids prefix- or suffix-matching tag lists (`t.startswith("ag-")` goes silently blind the moment another dimension prefixes the tag, `t.endswith("-ssh")` the moment a tag spells out its base - filter via `resolve_tag(t).<dim>` instead).
 
 ## Code style
 

@@ -5,10 +5,10 @@ desktop layers run the shared installer. This says the installer worked:
 the binary is there, it starts, and the links that make it *the* browser
 of the session point at it.
 
-Read on a plain CLI agent (``cc``) on purpose. The browser used to come
-with the ``ag`` agent, so ``ag-xfce-*`` would pass a check like this one
-while every other desktop tag failed it; the tag under test here has no
-agent-side browser to fall back on.
+Run on every tag with a desktop, the plain CLI agents' among them on
+purpose. The browser used to come with the ``ag`` agent, so ``ag-xfce-*``
+would pass a check like this one while every other desktop tag failed it;
+those tags have no agent-side browser to fall back on.
 """
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ import pytest
 WRAPPER = "/usr/bin/google-chrome-safe"
 
 
-@pytest.mark.requires_image("cc-xfce-ssh")
+@pytest.mark.tag_provides("display")
 class TestDesktopBrowser:
-    """The desktop layer's browser on a tag whose agent installs none."""
+    """The desktop layer's browser, whatever the agent installs."""
 
     def _container(self, clean_container, docker_cli, host_env, image, name):
         container_name = clean_container(name)

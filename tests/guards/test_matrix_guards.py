@@ -4,8 +4,7 @@ A manifest edit can widen the official matrix without touching a test.
 These guards make the two implicit rules fail closed on a developer
 laptop instead:
 
-1. A new official tag ships with an image test that collection reaches,
-   or is explicitly declared as debt (a list that may only shrink). The
+1. Every official tag has an image test that collection reaches. The
    collected ``requires_image`` markers are the coverage record:
    substring grepping used to count docstrings and mock strings as
    coverage, and the conftest, not the source, decides which tags a
@@ -32,16 +31,6 @@ from tests.support import PKG_ROOT, REPO_ROOT, TAGS_ENV, TIERS_ENV, py_files, so
 
 _TESTS_DIR = REPO_ROOT / "tests"
 _PLUGIN_TESTS_DIR = _TESTS_DIR / "plugins"
-
-# Official tags no image test is collected for, frozen 2026-08 when the
-# guard landed (re-verified when the evidence moved from substring grep
-# to markers, and again when it moved to collection). This list may only
-# SHRINK: add a test that reaches the tag, then delete its entry. New
-# official tags must not join it.
-KNOWN_UNTESTED_OFFICIAL_TAGS = frozenset({
-    "agy-xfce-ssh",
-})
-
 
 # The nine layers are the subpackages of sanity_gravity/; tests/kernel/
 # mirrors them one directory each.
@@ -137,24 +126,12 @@ def _collected_tags(tmp_path: Path) -> set[str]:
 
 
 @source_tree_guard
-def test_official_tags_are_exercised_or_declared_debt(tmp_path):
-    referenced = _collected_tags(tmp_path)
-
-    missing = set(OFFICIAL_TAGS) - referenced - KNOWN_UNTESTED_OFFICIAL_TAGS
+def test_every_official_tag_has_an_image_test(tmp_path):
+    missing = set(OFFICIAL_TAGS) - _collected_tags(tmp_path)
     assert not missing, (
         f"official tags no image test is collected for: {sorted(missing)}. "
         "Add a test that boots the image - promoting a tag to the "
         "official matrix means promising it works."
-    )
-
-    # Ratchet: entries that gained coverage or left the official matrix
-    # must be removed so the debt list only ever shrinks.
-    stale = KNOWN_UNTESTED_OFFICIAL_TAGS - set(OFFICIAL_TAGS)
-    assert not stale, f"debt entries no longer official - delete them: {sorted(stale)}"
-    now_covered = KNOWN_UNTESTED_OFFICIAL_TAGS & referenced
-    assert not now_covered, (
-        f"debt entries now covered by an image test - delete them: "
-        f"{sorted(now_covered)}"
     )
 
 
