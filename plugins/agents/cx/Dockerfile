@@ -15,7 +15,7 @@ FROM ${BASE_IMAGE}
 # bundled helpers like rg relative to its own path) with a symlink onto the
 # global PATH, mirroring the official installer's layout. Runtime config and
 # auth still land in the user's own ~/.codex.
-ARG CODEX_VERSION=0.143.0
+ARG VERSION
 RUN arch="$(dpkg --print-architecture)" && \
     case "$arch" in \
         amd64) target="x86_64-unknown-linux-musl"; slug="linux-x64" ;; \
@@ -23,7 +23,7 @@ RUN arch="$(dpkg --print-architecture)" && \
         *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
     esac && \
     mkdir -p /opt/codex && \
-    curl -fsSL "https://registry.npmjs.org/@openai/codex/-/codex-${CODEX_VERSION}-${slug}.tgz" \
+    curl -fsSL "https://registry.npmjs.org/@openai/codex/-/codex-${VERSION}-${slug}.tgz" \
         | tar -xz -C /opt/codex --strip-components=1 && \
     ln -s "/opt/codex/vendor/${target}/bin/codex" /usr/local/bin/codex && \
     chmod -R a+rX /opt/codex && \

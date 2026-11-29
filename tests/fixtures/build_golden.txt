@@ -7,10 +7,10 @@ docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none -f <REPO>/plugin
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/agy/Dockerfile -t sanity-gravity:_ubuntu-xfce-agy <REPO>/plugins/agents/agy
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none -f <REPO>/plugins/agents/cc/Dockerfile -t sanity-gravity:_ubuntu-none-cc <REPO>/plugins/agents/cc
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/cc/Dockerfile -t sanity-gravity:_ubuntu-xfce-cc <REPO>/plugins/agents/cc
-docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-none-cx <REPO>/plugins/agents/cx
-docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-xfce-cx <REPO>/plugins/agents/cx
-docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-none-oc <REPO>/plugins/agents/oc
-docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-xfce-oc <REPO>/plugins/agents/oc
+docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none --build-arg VERSION=0.143.0 -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-none-cx <REPO>/plugins/agents/cx
+docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce --build-arg VERSION=0.143.0 -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-xfce-cx <REPO>/plugins/agents/cx
+docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none --build-arg VERSION=1.19.0 -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-none-oc <REPO>/plugins/agents/oc
+docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce --build-arg VERSION=1.19.0 -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-xfce-oc <REPO>/plugins/agents/oc
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-ag -f <REPO>/plugins/connectors/kasm/Dockerfile -t sanity-gravity:ag-xfce-kasm <REPO>/plugins/connectors/kasm
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-ag -f <REPO>/plugins/connectors/ssh/Dockerfile -t sanity-gravity:ag-xfce-ssh <REPO>/plugins/connectors/ssh
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-ag -f <REPO>/plugins/connectors/vnc/Dockerfile -t sanity-gravity:ag-xfce-vnc <REPO>/plugins/connectors/vnc
@@ -40,10 +40,10 @@ docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none -f <R
 docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/agy/Dockerfile -t sanity-gravity:_ubuntu-xfce-agy <REPO>/plugins/agents/agy
 docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none -f <REPO>/plugins/agents/cc/Dockerfile -t sanity-gravity:_ubuntu-none-cc <REPO>/plugins/agents/cc
 docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/cc/Dockerfile -t sanity-gravity:_ubuntu-xfce-cc <REPO>/plugins/agents/cc
-docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-none-cx <REPO>/plugins/agents/cx
-docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-xfce-cx <REPO>/plugins/agents/cx
-docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-none-oc <REPO>/plugins/agents/oc
-docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-xfce-oc <REPO>/plugins/agents/oc
+docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none --build-arg VERSION=0.143.0 -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-none-cx <REPO>/plugins/agents/cx
+docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce --build-arg VERSION=0.143.0 -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-xfce-cx <REPO>/plugins/agents/cx
+docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none --build-arg VERSION=1.19.0 -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-none-oc <REPO>/plugins/agents/oc
+docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce --build-arg VERSION=1.19.0 -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-xfce-oc <REPO>/plugins/agents/oc
 docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-ag -f <REPO>/plugins/connectors/kasm/Dockerfile -t sanity-gravity:ag-xfce-kasm <REPO>/plugins/connectors/kasm
 docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-ag -f <REPO>/plugins/connectors/ssh/Dockerfile -t sanity-gravity:ag-xfce-ssh <REPO>/plugins/connectors/ssh
 docker build --no-cache --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-ag -f <REPO>/plugins/connectors/vnc/Dockerfile -t sanity-gravity:ag-xfce-vnc <REPO>/plugins/connectors/vnc
@@ -172,47 +172,47 @@ docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-cc -f <REPO>/plu
 # case=tag:cx-none-ssh
 docker build --build-arg BASE_IMAGE=ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 -f <REPO>/sandbox/Dockerfile.base -t sanity-gravity:_ubuntu <REPO>/sandbox
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu -f <REPO>/plugins/desktops/none/Dockerfile -t sanity-gravity:_ubuntu-none <REPO>/plugins/desktops/none
-docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-none-cx <REPO>/plugins/agents/cx
+docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none --build-arg VERSION=0.143.0 -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-none-cx <REPO>/plugins/agents/cx
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none-cx -f <REPO>/plugins/connectors/ssh/Dockerfile -t sanity-gravity:cx-none-ssh <REPO>/plugins/connectors/ssh
 
 # case=tag:cx-xfce-kasm
 docker build --build-arg BASE_IMAGE=ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 -f <REPO>/sandbox/Dockerfile.base -t sanity-gravity:_ubuntu <REPO>/sandbox
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu -f <REPO>/plugins/desktops/xfce/Dockerfile -t sanity-gravity:_ubuntu-xfce <REPO>/plugins/desktops/xfce
-docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-xfce-cx <REPO>/plugins/agents/cx
+docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce --build-arg VERSION=0.143.0 -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-xfce-cx <REPO>/plugins/agents/cx
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-cx -f <REPO>/plugins/connectors/kasm/Dockerfile -t sanity-gravity:cx-xfce-kasm <REPO>/plugins/connectors/kasm
 
 # case=tag:cx-xfce-ssh
 docker build --build-arg BASE_IMAGE=ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 -f <REPO>/sandbox/Dockerfile.base -t sanity-gravity:_ubuntu <REPO>/sandbox
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu -f <REPO>/plugins/desktops/xfce/Dockerfile -t sanity-gravity:_ubuntu-xfce <REPO>/plugins/desktops/xfce
-docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-xfce-cx <REPO>/plugins/agents/cx
+docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce --build-arg VERSION=0.143.0 -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-xfce-cx <REPO>/plugins/agents/cx
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-cx -f <REPO>/plugins/connectors/ssh/Dockerfile -t sanity-gravity:cx-xfce-ssh <REPO>/plugins/connectors/ssh
 
 # case=tag:cx-xfce-vnc
 docker build --build-arg BASE_IMAGE=ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 -f <REPO>/sandbox/Dockerfile.base -t sanity-gravity:_ubuntu <REPO>/sandbox
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu -f <REPO>/plugins/desktops/xfce/Dockerfile -t sanity-gravity:_ubuntu-xfce <REPO>/plugins/desktops/xfce
-docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-xfce-cx <REPO>/plugins/agents/cx
+docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce --build-arg VERSION=0.143.0 -f <REPO>/plugins/agents/cx/Dockerfile -t sanity-gravity:_ubuntu-xfce-cx <REPO>/plugins/agents/cx
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-cx -f <REPO>/plugins/connectors/vnc/Dockerfile -t sanity-gravity:cx-xfce-vnc <REPO>/plugins/connectors/vnc
 
 # case=tag:oc-none-ssh
 docker build --build-arg BASE_IMAGE=ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 -f <REPO>/sandbox/Dockerfile.base -t sanity-gravity:_ubuntu <REPO>/sandbox
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu -f <REPO>/plugins/desktops/none/Dockerfile -t sanity-gravity:_ubuntu-none <REPO>/plugins/desktops/none
-docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-none-oc <REPO>/plugins/agents/oc
+docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none --build-arg VERSION=1.19.0 -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-none-oc <REPO>/plugins/agents/oc
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-none-oc -f <REPO>/plugins/connectors/ssh/Dockerfile -t sanity-gravity:oc-none-ssh <REPO>/plugins/connectors/ssh
 
 # case=tag:oc-xfce-kasm
 docker build --build-arg BASE_IMAGE=ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 -f <REPO>/sandbox/Dockerfile.base -t sanity-gravity:_ubuntu <REPO>/sandbox
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu -f <REPO>/plugins/desktops/xfce/Dockerfile -t sanity-gravity:_ubuntu-xfce <REPO>/plugins/desktops/xfce
-docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-xfce-oc <REPO>/plugins/agents/oc
+docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce --build-arg VERSION=1.19.0 -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-xfce-oc <REPO>/plugins/agents/oc
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-oc -f <REPO>/plugins/connectors/kasm/Dockerfile -t sanity-gravity:oc-xfce-kasm <REPO>/plugins/connectors/kasm
 
 # case=tag:oc-xfce-ssh
 docker build --build-arg BASE_IMAGE=ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 -f <REPO>/sandbox/Dockerfile.base -t sanity-gravity:_ubuntu <REPO>/sandbox
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu -f <REPO>/plugins/desktops/xfce/Dockerfile -t sanity-gravity:_ubuntu-xfce <REPO>/plugins/desktops/xfce
-docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-xfce-oc <REPO>/plugins/agents/oc
+docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce --build-arg VERSION=1.19.0 -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-xfce-oc <REPO>/plugins/agents/oc
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-oc -f <REPO>/plugins/connectors/ssh/Dockerfile -t sanity-gravity:oc-xfce-ssh <REPO>/plugins/connectors/ssh
 
 # case=tag:oc-xfce-vnc
 docker build --build-arg BASE_IMAGE=ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 -f <REPO>/sandbox/Dockerfile.base -t sanity-gravity:_ubuntu <REPO>/sandbox
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu -f <REPO>/plugins/desktops/xfce/Dockerfile -t sanity-gravity:_ubuntu-xfce <REPO>/plugins/desktops/xfce
-docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-xfce-oc <REPO>/plugins/agents/oc
+docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce --build-arg VERSION=1.19.0 -f <REPO>/plugins/agents/oc/Dockerfile -t sanity-gravity:_ubuntu-xfce-oc <REPO>/plugins/agents/oc
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-oc -f <REPO>/plugins/connectors/vnc/Dockerfile -t sanity-gravity:oc-xfce-vnc <REPO>/plugins/connectors/vnc

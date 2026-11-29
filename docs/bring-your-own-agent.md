@@ -33,6 +33,7 @@ requires = []
 
 [build]
 dockerfile = "Dockerfile"
+version = "1.19.0"     # optional: the upstream release, passed as VERSION
 ```
 
 Field notes:
@@ -76,9 +77,9 @@ ARG BASE_IMAGE=ubuntu:24.04
 FROM ${BASE_IMAGE}
 
 ENV OPENCODE_DISABLE_AUTOUPDATE=true
-ARG OPENCODE_VERSION=1.19.0
+ARG VERSION
 RUN curl -fsSL https://opencode.ai/install | \
-        bash -s -- --version "${OPENCODE_VERSION}" --no-modify-path && \
+        bash -s -- --version "${VERSION}" --no-modify-path && \
     test -f /root/.opencode/bin/opencode && \
     cp /root/.opencode/bin/opencode /usr/local/bin/opencode && \
     chmod 755 /usr/local/bin/opencode && \
@@ -93,6 +94,11 @@ Conventions (all of `cc`, `cx`, and `oc` follow them):
 - **`BASE_IMAGE` chain** - every agent layer starts with the `ARG
   BASE_IMAGE` + `FROM ${BASE_IMAGE}` pair; the CLI injects the desktop layer
   underneath at build time. The build context is the plugin's own directory.
+- **Pins live in the manifest** - the upstream version goes in
+  `[build].version` and reaches the Dockerfile as `--build-arg VERSION`; any
+  other pin (a build id, a checksum) goes in `[build.args]` as
+  `NAME = "value"` and arrives as `--build-arg NAME`. The Dockerfile declares
+  each with an `ARG` that has no default, so a bump edits the manifest only.
 - **Install for the sandbox user, not root** - upstream installers target
   `/root` (mode 700), unreadable for the non-root sandbox user created at
   runtime. Put the binary on `/usr/local/bin` (copy it out, or redirect
