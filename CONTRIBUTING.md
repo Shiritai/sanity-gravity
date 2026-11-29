@@ -148,7 +148,7 @@ Checklist for the common case:
 2. Write `manifest.toml` (`[plugin]`, `[capabilities]`, `[build]`, plus any of
    the optional `[ports.*]` / `[compose]` / `[environment]` / `[announce]` /
    `[ide]` sections).
-3. Write `Dockerfile`. It receives `--build-arg BASE_IMAGE=<parent layer>` from the planner; a root kind (a base) gets its `BASE_IMAGE` from its own manifest's `[build].version` instead. Pin any upstream package by digest or version.
+3. Write `Dockerfile`. It receives `--build-arg BASE_IMAGE=<parent layer>` from the planner; a root kind (a base) gets its `BASE_IMAGE` from its own manifest's `[build].version` instead. Pin any upstream package by digest or version, and write every pin in the manifest only: the upstream version the slug names as `[build].version` (passed as `VERSION`), any other version, build id or checksum in `[build.args]` (passed under its own name). The Dockerfile declares each with an `ARG` that has no default and reads it. `tests/plugins/test_pins.py` fails on a pin-shaped literal (40+ hex digits, an `x.y.z` version, a 12+ digit number) anywhere in the Dockerfile or the build context, comments aside, and on an `ARG` the manifest does not pass.
 4. Start at `tier = "community"` (see "Support tiers").
 5. Verify: `./sanity-cli build <your tag>` then `./sanity-cli up -v <your tag>`.
 6. Add image tests under `tests/plugins/<kind>/<slug>/` that take the `image` fixture; they run on every tag with your plugin.
