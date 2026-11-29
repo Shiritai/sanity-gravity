@@ -14,7 +14,7 @@ Two halves, both cheap enough to run without Docker:
   ``requires = ["display"]``, tier, capability solving;
 * the install half - the tarball pin, the agy pin, and the absence of
   the apt/dpkg-divert machinery the 1.x install needed. The pins are
-  read out of the Dockerfile rather than restated here, so a bump is one
+  read out of the manifest rather than restated here, so a bump is one
   edit; what is asserted is that each pin has a shape upstream cannot
   silently re-point, and that the docs name the same versions.
 """
@@ -99,11 +99,12 @@ def ag_conf() -> str:
     return _AG_CONF.read_text(encoding="utf-8")
 
 
-def _args(dockerfile: str) -> dict[str, str]:
-    """``ARG NAME=value`` defaults, as a mapping."""
-    return dict(
-        re.findall(r"^ARG\s+([A-Z0-9_]+)=(\S+)\s*$", dockerfile, re.MULTILINE)
-    )
+@pytest.fixture(scope="module")
+def pins(reg) -> dict[str, str]:
+    """ag's ``[build.args]``, plus the IDE version as ``VERSION``: the
+    names the Dockerfile reads them by."""
+    m = reg.agents["ag"]
+    return {"VERSION": m.version or "", **dict(m.build_args)}
 
 
 # -- discovery and manifest ---------------------------------------------
@@ -175,15 +176,14 @@ def test_ag_headless_tags_fail(connector, reg):
 # -- the tarball pin ----------------------------------------------------
 
 
-def test_the_ide_is_pinned_by_version_and_build_id(dockerfile):
+def test_the_ide_is_pinned_by_version_and_build_id(pins):
     """Two values, not one. The version alone does not name a build:
     the build id is minted per build and cannot be derived from the
     version, so both have to be written down at pin time."""
-    args = _args(dockerfile)
-    version = args.get("ANTIGRAVITY_IDE_VERSION", "")
-    build = args.get("ANTIGRAVITY_IDE_BUILD", "")
+    version = pins["VERSION"]
+    build = pins.get("ANTIGRAVITY_IDE_BUILD", "")
     assert re.fullmatch(r"2\.\d+\.\d+", version), (
-        f"ANTIGRAVITY_IDE_VERSION={version!r}: the standalone IDE line is "
+        f"[build].version={version!r}: the standalone IDE line is "
         "2.x; 1.x is the deprecated apt package this layer moved off (#42)"
     )
     assert re.fullmatch(r"\d{10,}", build), (
@@ -191,20 +191,19 @@ def test_the_ide_is_pinned_by_version_and_build_id(dockerfile):
     )
 
 
-def test_both_architectures_carry_their_own_sha256(dockerfile):
+def test_both_architectures_carry_their_own_sha256(pins, dockerfile):
     """One sum per architecture, and they must differ: a single sum
     shared by both branches means one of them was copied, and the
     tarballs are not the same file."""
-    sums = re.findall(r"\b[0-9a-f]{64}\b", dockerfile)
-    assert len(sums) == 2, (
-        f"expected one 64-hex sha256 per architecture, found {len(sums)}: "
-        f"{sums}"
-    )
+    sums = [pins.get(f"ANTIGRAVITY_IDE_SHA256_{a}", "") for a in ("AMD64", "ARM64")]
+    for s in sums:
+        assert re.fullmatch(r"[0-9a-f]{64}", s), f"{s!r} is not a sha256 sum"
     assert len(set(sums)) == 2, "amd64 and arm64 share a sha256 sum"
     for arch in ("amd64", "arm64"):
-        assert re.search(rf"\b{arch}\)", dockerfile), (
-            f"no {arch} branch in the architecture case"
-        )
+        assert re.search(
+            rf"\b{arch}\) sha=\"\$\{{ANTIGRAVITY_IDE_SHA256_{arch.upper()}\}}\"",
+            dockerfile,
+        ), f"the {arch} branch does not pick its own sha256"
 
 
 def test_the_download_is_verified_before_it_is_used(gravity_cli, ag_conf,
@@ -228,11 +227,11 @@ def test_the_download_is_verified_before_it_is_used(gravity_cli, ag_conf,
     assert "gravity-cli ide install" in dockerfile
 
 
-def test_the_pinned_version_is_the_one_the_docs_name(dockerfile):
+def test_the_pinned_version_is_the_one_the_docs_name(pins):
     """A pin nobody can read is a pin nobody re-checks. The version in
     docs/tags.md is what a user compares against upstream's releases
-    page, so it moves with the ARG or this goes red."""
-    version = _args(dockerfile)["ANTIGRAVITY_IDE_VERSION"]
+    page, so it moves with the manifest or this goes red."""
+    version = pins["VERSION"]
     assert version in _TAGS_DOC.read_text(encoding="utf-8"), (
         f"docs/tags.md does not name the pinned IDE version {version}"
     )
@@ -241,27 +240,31 @@ def test_the_pinned_version_is_the_one_the_docs_name(dockerfile):
 # -- the agy pin -------------------------------------------------------
 
 
-def test_agy_is_pinned_by_version_and_build_id(dockerfile):
+def test_agy_is_pinned_by_version_and_build_id(pins, dockerfile):
     """From 2.6.0 the Agent Manager's backend is agy, which the IDE would
     otherwise download on first use and replace in the background. Pinned
     the same way as the IDE: a version and the build id that names it."""
-    args = _args(dockerfile)
-    assert re.fullmatch(r"\d+\.\d+\.\d+", args.get("AGY_VERSION", "")), (
-        f"AGY_VERSION={args.get('AGY_VERSION')!r} is not a version"
+    assert re.fullmatch(r"\d+\.\d+\.\d+", pins.get("AGY_VERSION", "")), (
+        f"AGY_VERSION={pins.get('AGY_VERSION')!r} is not a version"
     )
-    assert re.fullmatch(r"\d{10,}", args.get("AGY_BUILD", "")), (
-        f"AGY_BUILD={args.get('AGY_BUILD')!r} is not a build id"
+    assert re.fullmatch(r"\d{10,}", pins.get("AGY_BUILD", "")), (
+        f"AGY_BUILD={pins.get('AGY_BUILD')!r} is not a build id"
     )
     assert "gravity-cli agy install" in dockerfile
 
 
-def test_agy_carries_one_sha512_per_architecture(dockerfile):
+def test_agy_carries_one_sha512_per_architecture(pins, dockerfile):
     """The agy manifest publishes sha512, not sha256, so these are the
     sums the pin can be cross-checked against."""
-    sums = re.findall(r"\b[0-9a-f]{128}\b", dockerfile)
-    assert len(sums) == 2 and len(set(sums)) == 2, (
-        f"expected two distinct 128-hex sha512 sums, found {sums}"
-    )
+    sums = [pins.get(f"AGY_SHA512_{a}", "") for a in ("AMD64", "ARM64")]
+    assert all(re.fullmatch(r"[0-9a-f]{128}", s) for s in sums) and (
+        len(set(sums)) == 2
+    ), f"expected two distinct 128-hex sha512 sums, found {sums}"
+    for arch in ("amd64", "arm64"):
+        assert re.search(
+            rf"\b{arch}\) .*agy_sha=\"\$\{{AGY_SHA512_{arch.upper()}\}}\"",
+            dockerfile,
+        ), f"the {arch} branch does not pick its own sha512"
 
 
 def test_the_agy_download_is_checked_against_a_sha512(gravity_cli, ag_conf):
@@ -283,8 +286,8 @@ def test_the_agy_update_url_is_pointed_at_nothing(gravity_cli, ag_conf):
     assert '"$AGY_RELEASE_ENV" "$staged/$AGY_EXTENSION_MAIN"' in gravity_cli
 
 
-def test_the_pinned_agy_version_is_the_one_the_docs_name(dockerfile):
-    version = _args(dockerfile)["AGY_VERSION"]
+def test_the_pinned_agy_version_is_the_one_the_docs_name(pins):
+    version = pins["AGY_VERSION"]
     assert f"agy {version}" in _TAGS_DOC.read_text(encoding="utf-8"), (
         f"docs/tags.md does not name the pinned agy version {version}"
     )

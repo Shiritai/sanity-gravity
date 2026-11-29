@@ -25,30 +25,20 @@ FROM ${BASE_IMAGE}
 # fix. There is no 2.x package in any apt or yum repo - 2.x is a tarball
 # only. See issue #42.
 #
-# Bump the version, the build id and both sums together. Both values come
-# from Google, and the second is what makes this a cross-check against
-# upstream rather than against ourselves:
-#   build id  <updater API>/releases              -> .execution_id
-#   sha256    <updater API>/api/update/<linux-x64|linux-arm64>/stable/latest
-#                                                 -> .sha256hash
-# where <updater API> is
-#   https://antigravity-ide-auto-updater-974169037036.us-central1.run.app
-# The download path spells this architecture linux-arm where that API
-# spells it linux-arm64; the tarball behind the first name is genuine
-# aarch64.
-ARG ANTIGRAVITY_IDE_VERSION=2.8.0
-ARG ANTIGRAVITY_IDE_BUILD=6733682917113856
-
-# agy, the CLI the 2.6+ IDE runs as its Agent Manager backend. Left to
-# itself the IDE downloads it on first use and replaces it in the
-# background, so the image would pin the editor and not the agent.
-# Bump it with the IDE, from the manifest the IDE itself reads:
-#   <agy updater>/manifests/<linux_amd64|linux_arm64>.json
-#                       -> .version, the build id in .url, .sha512
-# where <agy updater> is
-#   https://antigravity-cli-auto-updater-974169037036.us-central1.run.app
-ARG AGY_VERSION=1.5.13
-ARG AGY_BUILD=5999302598852608
+# The IDE's version, its build id and both sums, and agy's version, build
+# id and both sums, are pinned in the manifest. agy is the CLI the 2.6+
+# IDE runs as its Agent Manager backend. Left to itself the IDE downloads
+# it on first use and replaces it in the background, so the image would
+# pin the editor and not the agent. An empty value cannot fall back to
+# latest: it breaks the download URL or the checksum line.
+ARG VERSION
+ARG ANTIGRAVITY_IDE_BUILD
+ARG ANTIGRAVITY_IDE_SHA256_AMD64
+ARG ANTIGRAVITY_IDE_SHA256_ARM64
+ARG AGY_VERSION
+ARG AGY_BUILD
+ARG AGY_SHA512_AMD64
+ARG AGY_SHA512_ARM64
 
 COPY rootfs/ /
 
@@ -78,13 +68,11 @@ RUN t64=t64; if [ "$(. /etc/os-release && echo "$ID")" = "debian" ]; then t64=; 
     && apt-get clean && rm -rf /var/lib/apt/lists/* \
     && arch="$(dpkg --print-architecture)" \
     && case "$arch" in \
-        amd64) sha="7baa36baab285cb46101af958b8f7be6305458db9a44d8b3d0938d61f38597d7" \
-               agy_sha="014b37387703acab1f47cd532c8bb60167a6a3537b0f9891de03f1b1ffa9614307bc83c4b2f7551273b0877d722716b0cd9e26782f6b2a50705db4f05e18c68f" ;; \
-        arm64) sha="d8f85ce40306587a80a7478af4de85cb10b83cf26dd9179b902afa9933fcf9f2" \
-               agy_sha="dccea2eb455099f5175f0c87cc47b38fcefe4cb0cb44dea3927469bb4bbf68ac3c0b30fc04affb24c17e90959386a93c3785e8e4b8b1a3338ca4e4d57b80057b" ;; \
+        amd64) sha="${ANTIGRAVITY_IDE_SHA256_AMD64}" agy_sha="${AGY_SHA512_AMD64}" ;; \
+        arm64) sha="${ANTIGRAVITY_IDE_SHA256_ARM64}" agy_sha="${AGY_SHA512_ARM64}" ;; \
         *) echo "unsupported architecture: $arch" >&2; exit 1 ;; \
        esac \
     && /usr/local/bin/gravity-cli ide install \
-        "${ANTIGRAVITY_IDE_VERSION}" "${ANTIGRAVITY_IDE_BUILD}" "${sha}" \
+        "${VERSION}" "${ANTIGRAVITY_IDE_BUILD}" "${sha}" \
     && /usr/local/bin/gravity-cli agy install \
         "${AGY_VERSION}" "${AGY_BUILD}" "${agy_sha}"
