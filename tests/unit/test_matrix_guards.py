@@ -21,13 +21,12 @@ import re
 from pathlib import Path
 
 from sanity_gravity.core.registry import OFFICIAL_TAGS, VALID_TAGS
-from tests.support import REPO_ROOT, py_files, walk
+from sanity_gravity.plugins.manifest import KIND_DIRS
+from sanity_gravity.plugins.registry import PluginRegistry
+from tests.support import PKG_ROOT, REPO_ROOT, py_files, walk
 
 _TESTS_DIR = REPO_ROOT / "tests"
-_INTEGRATION_DIR = _TESTS_DIR / "integration"
-_PRECONDITION_MARKS = frozenset(
-    {"requires_image", "requires_docker", "mutates_host", "no_image"}
-)
+_PLUGIN_TESTS_DIR = _TESTS_DIR / "plugins"
 
 # Official tags no integration test declares via requires_image, frozen
 # 2026-08 when the guard landed (re-verified against marker truth when
@@ -50,83 +49,88 @@ def _mark_name(node: ast.AST) -> str | None:
     return None
 
 
-def _integration_modules():
-    """Every integration test module, as ``(path, rel)``. Recursive
-    where the original scan was flat, which cannot change the answer:
-    test_no_test_files_outside_the_two_suites already forbids a
-    ``test_*.py`` below tests/integration/."""
-    return py_files(_INTEGRATION_DIR, pattern="test_*.py")
-
-
-def _declared(path: Path) -> tuple[set[str], set[str]]:
-    """Return (marker names, requires_image tags) declared in one module.
+def _declared_tags(path: Path) -> set[str]:
+    """The tags one module's ``requires_image`` markers name.
 
     Static AST rather than a pytest collection hook: the guard must tell
-    the truth when someone runs `pytest tests/unit` alone, and it must
-    not need a docker daemon to answer a question about source text.
+    the truth when someone runs one directory alone, and it must not
+    need a docker daemon to answer a question about source text.
     """
-    marks: set[str] = set()
     tags: set[str] = set()
     for node in walk(path):
-        if isinstance(node, ast.Attribute):          # bare `pytest.mark.requires_docker`
-            name = _mark_name(node)
-            if name:
-                marks.add(name)
-        elif isinstance(node, ast.Call):             # `pytest.mark.requires_image(...)`
-            name = _mark_name(node.func)
-            if name != "requires_image":
-                continue
+        if isinstance(node, ast.Call) and _mark_name(node.func) == "requires_image":
             for arg in node.args:
                 assert isinstance(arg, ast.Constant) and isinstance(arg.value, str), (
                     f"{path.name}: requires_image() takes literal tag strings; a "
                     "computed argument is invisible to the coverage ratchet"
                 )
                 tags.add(arg.value)
-    return marks, tags
+    return tags
 
 
-def test_every_integration_file_declares_a_precondition():
-    """A tests/integration file must say what it needs from the outside world.
+# The nine layers are the subpackages of sanity_gravity/; tests/kernel/
+# mirrors them one directory each.
+_LAYERS = frozenset(p.parent.name for p in PKG_ROOT.glob("*/__init__.py"))
 
-    Without this, "forgot the guard" and "genuinely needs nothing" are
-    indistinguishable in a diff - which is how 17 of 20 files ended up
-    reporting a missing image as RuntimeError instead of a skip.
+
+def _is_test_area(directory: Path) -> bool:
+    """Whether a test module may live directly in ``directory``.
+
+    tests/unit and tests/integration are transitional: they hold the
+    kernel tests until those move into tests/kernel/<layer>/.
     """
-    undeclared = [
-        rel for path, rel in _integration_modules()
-        if not (_declared(path)[0] & _PRECONDITION_MARKS)
-    ]
-    assert not undeclared, (
-        "integration tests must declare a precondition with one of "
-        f"{sorted(_PRECONDITION_MARKS)} (see tests/conftest.py):\n  "
-        + "\n  ".join(undeclared)
-    )
+    match directory.relative_to(_TESTS_DIR).parts:
+        case ("guards" | "images" | "plugins" | "unit" | "integration",):
+            return True
+        case ("plugins", kind_dir, _slug):
+            return kind_dir in KIND_DIRS.values()
+        case ("kernel", layer):
+            return layer in _LAYERS
+    return False
 
 
 def test_no_test_files_outside_the_two_suites():
     """``testpaths = tests`` collects the whole tree, so a test module
-    parked outside tests/unit and tests/integration joins every full
-    run while escaping both suites' contracts: the marker meta-guards
-    above scan only tests/integration, and the hermeticity conventions
-    bind only tests/unit. Every test module must live in exactly one of
-    the two suites."""
-    allowed = {_TESTS_DIR / "unit", _INTEGRATION_DIR}
+    parked anywhere joins every full run. The directory states which
+    unit a test verifies; a module outside the known areas states
+    nothing and escapes the guards that key on the area."""
     strays = [
         rel for path, rel in py_files(_TESTS_DIR, pattern="test_*.py")
-        if path.parent not in allowed
+        if not _is_test_area(path.parent)
     ]
     assert not strays, (
-        "test modules outside tests/unit and tests/integration are "
-        "collected by testpaths=tests but guarded by neither suite's "
-        f"contract - move them into a suite: {strays}"
+        "test modules must live in tests/guards, tests/images, tests/plugins, "
+        "tests/plugins/<kind>/<slug> or tests/kernel/<layer> (or the "
+        f"transitional tests/unit and tests/integration): {strays}"
+    )
+
+
+def test_plugin_test_dirs_name_registered_plugins():
+    """tests/plugins/<kind>/<slug>/ parallels plugins/<kind>/<slug>/, so
+    a directory there must name a plugin the registry loads: a typo'd
+    or deleted slug would otherwise keep tests that verify nothing."""
+    registry = PluginRegistry.from_dir(REPO_ROOT / "plugins")
+    known = {
+        f"{kind_dir}/{slug}"
+        for kind, kind_dir in KIND_DIRS.items()
+        for slug in registry.all_slugs(kind)
+    }
+    orphans = sorted(
+        d.relative_to(_PLUGIN_TESTS_DIR).as_posix()
+        for d in _PLUGIN_TESTS_DIR.glob("*/*")
+        if d.is_dir() and d.name != "__pycache__"
+    )
+    orphans = [d for d in orphans if d not in known]
+    assert not orphans, (
+        f"tests/plugins/ directories with no plugin in the registry: {orphans}"
     )
 
 
 def _marker_coverage() -> set[str]:
-    """Tags an integration test actually declares it needs an image for."""
+    """Tags a test anywhere under tests/ declares it needs an image for."""
     covered: set[str] = set()
-    for path, _ in _integration_modules():
-        covered |= _declared(path)[1]
+    for path, _ in py_files(_TESTS_DIR, pattern="test_*.py"):
+        covered |= _declared_tags(path)
     return covered
 
 

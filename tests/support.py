@@ -14,7 +14,7 @@ Not tests/conftest.py: conftest is itself under test (
 test_requires_image_marker.py replays its source inside a pytester
 session), so it must stay importable standing alone. Not
 test_support.py: test_matrix_guards requires every ``test_*.py`` under
-tests/ to live in one of the two suites, and this belongs to neither.
+tests/ to live in a test area, and this is shared by all of them.
 """
 from __future__ import annotations
 
