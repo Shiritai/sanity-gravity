@@ -12,7 +12,16 @@ FROM ${BASE_IMAGE}
 # No `dsh --version` at build time: like the other bundled-runtime
 # agents (see oc), running the packaged binary is unreliable under qemu
 # cross-builds; `test -x` keeps the build check architecture-safe.
+#
+# requirements.txt names the version and every hash as ${NAME}; pip
+# expands them from the environment, where these ARGs put the manifest's
+# values. A missing one stays literal, which pip rejects as a version or
+# as a hash mismatch.
 COPY requirements.txt /opt/dsh/requirements.txt
+ARG VERSION
+ARG DSH_SDK_SHA256
+ARG DSH_RUNTIME_SHA256_AMD64
+ARG DSH_RUNTIME_SHA256_ARM64
 RUN apt-get update && \
     apt-get install -y --no-install-recommends python3-venv && \
     apt-get clean && rm -rf /var/lib/apt/lists/* && \

@@ -13,3 +13,14 @@ requires = []
 
 [build]
 dockerfile = "Dockerfile"
+# The PyPI release both deepseek-harness-sdk and
+# deepseek-harness-runtime-bin are pinned to. rc-only upstream, no stable
+# line yet: the exact pin is deliberate. Bump it
+# together with the three sums: the sdk wheel's, and the manylinux_2_28
+# runtime wheel's for each sandbox architecture.
+version = "0.1.5rc1"
+
+[build.args]
+DSH_SDK_SHA256 = "8d9897e97e8a95fd738cb2c3e2c563951d824e43847ec6f3b0fb172c0729b4d8"
+DSH_RUNTIME_SHA256_AMD64 = "ad877237382baff4628969a9ebdbfe38486d971b7987c032d0e29775759b5229"
+DSH_RUNTIME_SHA256_ARM64 = "32b7bb7887ea89f12462274d1b21acfafb00d38d94e11a5d7122492f185e4f85"

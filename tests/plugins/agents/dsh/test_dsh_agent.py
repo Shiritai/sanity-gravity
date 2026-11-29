@@ -17,6 +17,8 @@ derivation computes.
 """
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from sanity_gravity.domain.capability import (
@@ -202,23 +204,33 @@ def test_dsh_none_vnc_fails(reg):
 # -- install pinning ----------------------------------------------------
 
 
-def test_dsh_requirements_are_fully_hash_pinned():
+def test_dsh_requirements_are_fully_hash_pinned(reg):
     """Upstream is an rc-only developer preview: the pip route is chosen
     exactly because PyPI publishes per-wheel sha256 for both x86_64 and
     aarch64, so --require-hashes turns any upstream tamper or silent
-    re-upload into a build failure. Every requirement line must be an
-    exact ``==`` pin and every package must carry at least one hash."""
+    re-upload into a build failure. Every requirement is an exact ``==``
+    pin on the manifest's version and every hash is a manifest build arg,
+    which pip expands from the build environment; a bump edits the
+    manifest only."""
+    m = reg.agents["dsh"]
+    args = dict(m.build_args)
     req = (PLUGINS_DIR / "agents" / "dsh" / "requirements.txt").read_text()
-    lines = [
-        line.strip() for line in req.splitlines()
+    joined = " ".join(
+        line.strip().rstrip("\\").strip() for line in req.splitlines()
         if line.strip() and not line.strip().startswith("#")
-    ]
-    joined = " ".join(lines)
-    for pkg in ("deepseek-harness-sdk==0.1.5rc1",
-                "deepseek-harness-runtime-bin==0.1.5rc1"):
-        assert pkg in joined, f"missing exact pin: {pkg}"
-    # Both linux architectures must be able to satisfy --require-hashes.
-    assert joined.count("--hash=sha256:") >= 3, (
-        "expected hashes for the sdk wheel plus the x86_64 AND aarch64 "
-        "runtime wheels"
     )
+    assert joined.split() == [
+        "deepseek-harness-sdk==${VERSION}",
+        "--hash=sha256:${DSH_SDK_SHA256}",
+        "deepseek-harness-runtime-bin==${VERSION}",
+        "--hash=sha256:${DSH_RUNTIME_SHA256_AMD64}",
+        "--hash=sha256:${DSH_RUNTIME_SHA256_ARM64}",
+    ]
+    assert m.version and re.fullmatch(r"\d+\.\d+\.\d+\S*", m.version), m.version
+    # Both linux architectures must be able to satisfy --require-hashes.
+    assert set(args) == {
+        "DSH_SDK_SHA256", "DSH_RUNTIME_SHA256_AMD64", "DSH_RUNTIME_SHA256_ARM64"
+    }
+    for name, value in args.items():
+        assert re.fullmatch(r"[0-9a-f]{64}", value), f"{name}={value!r}"
+    assert len(set(args.values())) == 3, "two wheels share a sha256"
