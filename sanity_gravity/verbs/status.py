@@ -92,6 +92,13 @@ def status(args):
         )
 
 
+def _shown_version(m) -> str:
+    """The upstream version after a plugin's name, or ``(unpinned)``:
+    the image then gets whatever its installer resolves at build time."""
+    version = m.display_version
+    return f" {version}" if version else " (unpinned)"
+
+
 def _tier_marker(tier: str) -> str:
     """Render a warning-coloured marker for non-official tiers."""
     if tier == "official":
@@ -113,6 +120,7 @@ def list_variants(args):
         return
 
     print_header("Dimension Matrix")
+    reg = get_registry()
 
     print_plain(f"\n  {Colors.BOLD}Agents:{Colors.ENDC}")
     for slug, info in AGENTS.items():
@@ -123,7 +131,7 @@ def list_variants(args):
         marker = _tier_marker(info.get("tier", "official"))
         print_plain(
             f"    {Colors.OKCYAN}{slug}{Colors.ENDC} = "
-            f"{info['name']}{gui_tag}{marker}"
+            f"{info['name']}{_shown_version(reg.agents[slug])}{gui_tag}{marker}"
         )
 
     print_plain(f"\n  {Colors.BOLD}Connectors:{Colors.ENDC}")
@@ -135,7 +143,7 @@ def list_variants(args):
         marker = _tier_marker(info.get("tier", "official"))
         print_plain(
             f"    {Colors.OKCYAN}{slug}{Colors.ENDC} = "
-            f"{info['name']}{gui_tag}{marker}"
+            f"{info['name']}{_shown_version(reg.connectors[slug])}{gui_tag}{marker}"
         )
 
     print_plain(f"\n  {Colors.BOLD}Desktops:{Colors.ENDC}")
@@ -147,11 +155,11 @@ def list_variants(args):
         print_plain(f"    {Colors.OKCYAN}{slug}{Colors.ENDC} = {info['name']}{gui_tag}")
 
     print_plain(f"\n  {Colors.BOLD}Bases:{Colors.ENDC}")
-    for slug, m in get_registry().base_images.items():
+    for slug, m in reg.base_images.items():
         default = f" {Colors.OKGREEN}(default){Colors.ENDC}" if m.is_default else ""
         print_plain(
             f"    {Colors.OKCYAN}{slug}{Colors.ENDC} = "
-            f"{m.name}{default}{_tier_marker(m.tier)}"
+            f"{m.name}{_shown_version(m)}{default}{_tier_marker(m.tier)}"
         )
 
     print_plain(
@@ -180,6 +188,11 @@ def plugins_list(args):
         requires = ", ".join(m.requires) or "—"
         return f"provides=[{provides}] requires=[{requires}]"
 
+    def _render_version(m):
+        # The manifest field as written: a base's full image ref, digest
+        # included, since this listing is where a reader checks the pin.
+        return f"version={m.version} " if m.version else ""
+
     def _render_ports(m):
         if not m.ports:
             return ""
@@ -203,7 +216,7 @@ def plugins_list(args):
         for slug, m in bucket.items():
             line = (
                 f"    {Colors.OKCYAN}{slug}{Colors.ENDC} = {m.name}  "
-                f"{_render_caps(m)}{_render_ports(m)}{_tier_marker(m.tier)}"
+                f"{_render_version(m)}{_render_caps(m)}{_render_ports(m)}{_tier_marker(m.tier)}"
             )
             print_plain(line)
 

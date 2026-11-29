@@ -282,6 +282,18 @@ class PluginManifest:
     source_path: Path | None = None
 
     @property
+    def display_version(self) -> str | None:
+        """The version a listing shows, None when nothing is pinned.
+
+        A root kind's version is a digest-pinned image ref; the part
+        before ``@`` (``ubuntu:24.04``) is what a reader recognises, the
+        digest is not.
+        """
+        if self.version is not None and self.kind in _ROOT_KINDS:
+            return self.version.split("@", 1)[0]
+        return self.version
+
+    @property
     def dir(self) -> Path:
         """Directory containing this manifest (Docker build context).
 

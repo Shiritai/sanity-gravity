@@ -36,9 +36,12 @@ Print all valid tags and the dimension matrix.
 
 Tags on the default `ubuntu` base print in three segments (`cc-none-ssh`); tags on any other base carry it as a fourth, trailing segment (`cc-none-ssh-debian`).
 
+Each agent, connector and base is followed by the upstream version its manifest pins in `[build].version` (`ag = antigravity <version>`); a base shows its image ref up to the digest (`ubuntu:24.04`). `(unpinned)` means the manifest pins none and the image gets whatever the installer or package repo serves at build time. `./sanity-cli plugins list` prints the same field as `version=<value>`, a base's digest included.
+
 ```bash
 ./sanity-cli list               # Human-readable output
 ./sanity-cli list --json        # JSON array (for CI matrix)
+./sanity-cli plugins list       # Every manifest: version, capabilities, ports
 ```
 
 ---
