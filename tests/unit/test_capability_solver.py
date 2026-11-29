@@ -1,8 +1,6 @@
 """Tests for ``lib/capability.py``: provides/requires set solver."""
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -18,8 +16,7 @@ from sanity_gravity.plugins.registry import (
     default_registry,
     reset_default_registry,
 )
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+from tests.support import REPO_ROOT as _REPO_ROOT
 
 
 @pytest.fixture(scope="module")

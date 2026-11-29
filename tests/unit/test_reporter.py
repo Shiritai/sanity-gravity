@@ -23,8 +23,7 @@ from sanity_gravity.events import (
     Info,
     Success,
 )
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+from tests.support import REPO_ROOT as _REPO_ROOT
 
 
 class RecorderSink:

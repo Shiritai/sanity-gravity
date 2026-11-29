@@ -14,7 +14,6 @@ import argparse
 import os
 import subprocess
 import tempfile
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -39,8 +38,7 @@ from sanity_gravity.verbs import sync as sync_mod
 from sanity_gravity.verbs import up as up_mod
 from sanity_gravity.verbs.build import generate_intermediates
 from tests.conftest import container_record
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+from tests.support import REPO_ROOT as _REPO_ROOT
 
 
 class TestDimensionConstraints:

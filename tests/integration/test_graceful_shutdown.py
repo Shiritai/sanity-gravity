@@ -14,6 +14,7 @@ import yaml
 
 from sanity_gravity.domain.naming import Naming
 from sanity_gravity.domain.tags import Tag
+from tests.support import REPO_ROOT
 from tests.utils import wait_for_log
 
 # ---------------------------------------------------------------------------
@@ -32,16 +33,13 @@ def _load_sanity_cli():
 
 
 ENTRYPOINT_FILE = os.path.join(
-    os.path.dirname(__file__),
-    "..", "..", "sandbox", "rootfs", "usr", "local", "bin", "entrypoint.sh",
+    REPO_ROOT, "sandbox", "rootfs", "usr", "local", "bin", "entrypoint.sh",
 )
 AG_SHUTDOWN_FILE = os.path.join(
-    os.path.dirname(__file__),
-    "..", "..", "plugins", "agents", "ag", "rootfs", "etc", "shutdown.d", "10-ag-shutdown.sh",
+    REPO_ROOT, "plugins", "agents", "ag", "rootfs", "etc", "shutdown.d", "10-ag-shutdown.sh",
 )
 DOCKERFILE_BASE = os.path.join(
-    os.path.dirname(__file__),
-    "..", "..", "sandbox", "Dockerfile.base",
+    REPO_ROOT, "sandbox", "Dockerfile.base",
 )
 
 CONTAINER_STARTUP_TIMEOUT = 30  # seconds to wait for kasm + X session
@@ -127,8 +125,7 @@ class TestGracefulShutdownConfig:
         # xdotool is in the desktop layer, check base has core deps
         # or check the xfce desktop layer
         xfce_layer = os.path.join(
-            os.path.dirname(__file__),
-            "..", "..", "plugins", "desktops", "xfce", "Dockerfile",
+            REPO_ROOT, "plugins", "desktops", "xfce", "Dockerfile",
         )
         layer_content = _read_file(xfce_layer)
         assert "xdotool" in layer_content

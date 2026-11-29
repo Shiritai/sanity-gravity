@@ -9,8 +9,6 @@ the container-side install is covered by
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from sanity_gravity.domain.capability import (
@@ -23,9 +21,7 @@ from sanity_gravity.plugins.registry import (
     default_registry,
     reset_default_registry,
 )
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-
+from tests.support import REPO_ROOT as _REPO_ROOT
 
 PLUGINS_DIR = _REPO_ROOT / "plugins"
 
