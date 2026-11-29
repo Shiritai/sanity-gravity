@@ -1,12 +1,8 @@
-import pytest
-
 from tests.utils import wait_for_port
-
-pytestmark = pytest.mark.requires_image("ag-xfce-vnc")
 
 
 class TestParams:
-    def test_custom_ports_vnc(self, clean_container, docker_cli, host_env, free_port, images):
+    def test_custom_ports_vnc(self, clean_container, docker_cli, host_env, free_port, image):
         container_name = clean_container("sanity-test-vnc-ports")
         
         custom_vnc = str(free_port())
@@ -29,7 +25,7 @@ class TestParams:
         
         docker_cli.run_container(
             name=container_name,
-            image=images["ag-xfce-vnc"],
+            image=image,
             ports={custom_vnc: "5901", custom_novnc: "6901"},
             env=env
         )

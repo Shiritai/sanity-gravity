@@ -39,7 +39,7 @@ _PLUGIN_TESTS_DIR = _TESTS_DIR / "plugins"
 # SHRINK: add a test that reaches the tag, then delete its entry. New
 # official tags must not join it.
 KNOWN_UNTESTED_OFFICIAL_TAGS = frozenset({
-    "agy-xfce-kasm", "agy-xfce-ssh", "agy-xfce-vnc",
+    "agy-xfce-ssh",
 })
 
 

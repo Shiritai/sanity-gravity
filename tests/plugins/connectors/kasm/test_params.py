@@ -1,12 +1,8 @@
-import pytest
-
 from tests.utils import wait_for_log
-
-pytestmark = pytest.mark.requires_image("ag-xfce-kasm")
 
 
 class TestParams:
-    def test_custom_password_kasm(self, clean_container, docker_cli, host_env, free_port, images):
+    def test_custom_password_kasm(self, clean_container, docker_cli, host_env, free_port, image):
         container_name = clean_container("sanity-test-kasm-pwd")
         custom_pw = "secret123"
         port = free_port()
@@ -16,7 +12,7 @@ class TestParams:
         
         docker_cli.run_container(
             name=container_name,
-            image=images["ag-xfce-kasm"],
+            image=image,
             ports={str(port): "8444"},
             env=env
         )
