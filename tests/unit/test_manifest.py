@@ -225,6 +225,15 @@ def test_desktop_can_declare_announce(tmp_path):
     assert "1920x1080" in m.announce.template
 
 
+def test_build_args_keep_manifest_order(tmp_path):
+    """[build.args] loads as written; ordering the command line is the
+    planner's job."""
+    path = _write(tmp_path, _MINIMAL + '[build.args]\nZ_SUM = "b"\nA_SUM = "a"\n')
+    m = load_manifest(path)
+    assert m.version is None
+    assert m.build_args == (("Z_SUM", "b"), ("A_SUM", "a"))
+
+
 def test_ide_inject_defaults_empty(tmp_path):
     path = _write(tmp_path, _MINIMAL + '[ide]\ncommand = ["/usr/bin/tool", "ide"]\n')
     m = load_manifest(path)
@@ -313,6 +322,11 @@ _REJECTIONS = [
                  r"names a directory, not a file", id="dockerfile-is-dir"),
     pytest.param(_MINIMAL + 'context = ""\n',
                  r"\.context: must not be empty", id="context-empty"),
+    # A misspelt table name would silently drop the pins under it.
+    pytest.param(_MINIMAL + '[build.arg]\nX = "1"\n',
+                 r"unknown keys \['arg'\]", id="build-unknown-key"),
+    pytest.param(_MINIMAL + 'args = 5\n',
+                 r"\.args: expected table", id="build-args-is-scalar"),
     pytest.param(_MINIMAL + '[ports.web]\ndefault = 8080\nenv_var = "WEB_PORT"\n',
                  rf"{_MISSING_KEY} 'internal'", id="no-port-internal"),
     pytest.param(_MINIMAL + '[ports.web]\ninternal = 80\nenv_var = "WEB_PORT"\n',
@@ -368,6 +382,10 @@ _REJECTIONS = [
         r"\.internal: expected int, got bool", id="port-internal-is-bool"),
     pytest.param(_PLUGIN + 'tier = 1\n' + _BUILD,
                  r"\[plugin\]\.tier: expected string, got int", id="tier-is-int"),
+    pytest.param(_MINIMAL + 'version = 1\n',
+                 r"\.version: expected string, got int", id="version-is-int"),
+    pytest.param(_MINIMAL + '[build.args]\nX_SUM = 1\n',
+                 r"\.args\.X_SUM: expected string, got int", id="build-arg-is-int"),
     # -- value rules ------------------------------------------------------
     pytest.param('[plugin]\nslug = "x"\nname = "x"\nkind = "weapon"\napi_version = "1"\n'
                  + _BUILD,
@@ -387,6 +405,23 @@ _REJECTIONS = [
                  r"api_version '99' is not supported", id="api-version-unknown"),
     pytest.param(_MINIMAL + '[ide]\ncommand = []\n',
                  r"\[ide\]\.command: must not be empty", id="ide-command-empty"),
+    pytest.param(_MINIMAL + 'version = ""\n',
+                 r"\.version: '' must be non-empty", id="version-empty"),
+    pytest.param(_MINIMAL + 'version = "1.5 rc"\n',
+                 r"\.version: '1\.5 rc' must be non-empty and contain no whitespace",
+                 id="version-whitespace"),
+    # One row per way of violating ^[A-Z][A-Z0-9_]*$, then the two
+    # names the planner sets itself.
+    pytest.param(_MINIMAL + '[build.args]\nkasm_sum = "x"\n',
+                 r"'kasm_sum' must match", id="build-arg-lowercase"),
+    pytest.param(_MINIMAL + '[build.args]\n_SUM = "x"\n',
+                 r"'_SUM' must match", id="build-arg-leading-underscore"),
+    pytest.param(_MINIMAL + '[build.args]\n"SUM-A" = "x"\n',
+                 r"'SUM-A' must match", id="build-arg-hyphen"),
+    pytest.param(_MINIMAL + '[build.args]\nBASE_IMAGE = "x"\n',
+                 r"'BASE_IMAGE' is set by the planner", id="build-arg-base-image"),
+    pytest.param(_MINIMAL + '[build.args]\nVERSION = "x"\n',
+                 r"'VERSION' is set by the planner", id="build-arg-version"),
     # Absolute and traversing inject paths escape the plugin's rootfs/
     # tree by different halves of the same guard, so both stay.
     pytest.param(_MINIMAL + '[ide]\ncommand = ["/usr/bin/tool"]\ninject = ["/usr/bin/tool"]\n',
@@ -494,15 +529,11 @@ def test_base_image_requires_version(tmp_path):
         load_manifest(path)
 
 
-def test_version_rejected_on_agent(tmp_path):
-    """Non-root kinds get their parent from the build plan; a pinned
-    upstream ref on an agent would be dead-but-plausible data."""
-    path = _write(
-        tmp_path,
-        _PLUGIN + f'[build]\ndockerfile = "Dockerfile"\nversion = "{_PIN}"\n',
-    )
-    with pytest.raises(ManifestError, match="pin an upstream"):
-        load_manifest(path)
+def test_version_on_agent_is_opaque(tmp_path):
+    """A non-root version is never parsed: a ref that is no image to a
+    base is just a string to an agent."""
+    path = _write(tmp_path, _MINIMAL + f'version = "{_PIN}"\n')
+    assert load_manifest(path).version == _PIN
 
 
 @pytest.mark.parametrize("header", [_MINIMAL_BASE, _PLUGIN], ids=["base", "agent"])
