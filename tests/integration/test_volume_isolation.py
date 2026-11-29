@@ -8,12 +8,10 @@ import os
 import subprocess
 import time
 
-import pytest
-
-pytestmark = pytest.mark.requires_image("ag-xfce-kasm", "ag-xfce-ssh")
+from sanity_gravity.domain.naming import Naming
 
 
-def test_volume_isolation_runtime(tmpdir):
+def test_volume_isolation_runtime(tmpdir, target_tag_pair):
     """Run two agents in the SAME project and verify they do not
     overwrite each other's home volume files."""
     username = getpass.getuser()
@@ -34,38 +32,28 @@ def test_volume_isolation_runtime(tmpdir):
 
     try:
         # Two tags, one project: distinct sg-<project>-<tag> volumes.
-        run_cli(f"up -v ag-xfce-kasm -n {project_name} -w {workspace} --skip-check")
-        run_cli(f"up -v ag-xfce-ssh -n {project_name} -w {workspace} --skip-check")
+        for tag in target_tag_pair:
+            run_cli(f"up -v {tag} -n {project_name} -w {workspace} --skip-check")
 
-        kasm_container = f"{project_name}-ag-xfce-kasm-1"
-        ssh_container = f"{project_name}-ag-xfce-ssh-1"
+        containers = [Naming(tag, project_name).container() for tag in target_tag_pair]
+        data = ["FIRST_DATA", "SECOND_DATA"]
 
         # Wait for containers to be ready.
         time.sleep(3)
 
-        docker(
-            f"docker exec {kasm_container} sh -c "
-            f"'echo KASM_DATA > /home/{username}/isolation.txt'"
-        )
-        docker(
-            f"docker exec {ssh_container} sh -c "
-            f"'echo SSH_DATA > /home/{username}/isolation.txt'"
-        )
+        for container, value in zip(containers, data):
+            docker(
+                f"docker exec {container} sh -c "
+                f"'echo {value} > /home/{username}/isolation.txt'"
+            )
 
-        kasm_read = docker(
-            f"docker exec {kasm_container} cat /home/{username}/isolation.txt",
-            capture=True,
-        ).stdout.strip()
-        ssh_read = docker(
-            f"docker exec {ssh_container} cat /home/{username}/isolation.txt",
-            capture=True,
-        ).stdout.strip()
-
-        assert kasm_read == "KASM_DATA", (
-            f"Isolation failed! Expected KASM_DATA but got {kasm_read}"
-        )
-        assert ssh_read == "SSH_DATA", (
-            f"Isolation failed! Expected SSH_DATA but got {ssh_read}"
-        )
+        for container, value in zip(containers, data):
+            read = docker(
+                f"docker exec {container} cat /home/{username}/isolation.txt",
+                capture=True,
+            ).stdout.strip()
+            assert read == value, (
+                f"Isolation failed! Expected {value} in {container} but got {read}"
+            )
     finally:
         run_cli(f"down -n {project_name}")

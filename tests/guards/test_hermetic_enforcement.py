@@ -131,6 +131,7 @@ def test_opt_out_markers_are_not_checked(pytester, monkeypatch):
     # cwd is the pytester project dir, outside the inner basetemp: the
     # same write fails a hermetic test (see the fake HOME case).
     monkeypatch.setenv("SANITY_DISPOSABLE_HOST", "1")
+    monkeypatch.setenv("SANITY_TEST_TAGS", "ag-xfce-kasm")
     result = _run(pytester, """
 import pytest
 
@@ -140,8 +141,7 @@ def test_docker():
     open("docker.txt", "w").close()
 
 
-@pytest.mark.requires_image("ag-xfce-kasm")
-def test_image():
+def test_image(image):
     open("image.txt", "w").close()
 
 

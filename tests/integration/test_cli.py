@@ -39,17 +39,15 @@ class TestCLI:
         assert res.returncode == 0
         assert "Docker is installed" in res.stdout
 
-    @pytest.mark.requires_image("ag-xfce-ssh")
-    def test_cli_lifecycle(self, cli, clean_container):
+    def test_cli_lifecycle(self, cli, clean_container, target_tag):
         """Test run -> status -> stop flow."""
         # Clean up in case
         cli("down")
         
-        # Test Run (ag-xfce-ssh is the lightest GUI-less variant)
         # sanity-cli up uses 'docker compose up -d' so it returns.
-        res = cli("up -v ag-xfce-ssh --ssh-port 2299 --skip-check --password testcli")
+        res = cli(f"up -v {target_tag} --ssh-port 2299 --skip-check --password testcli")
         assert res.returncode == 0
-        assert "ag-xfce-ssh is running" in res.stdout
+        assert f"{target_tag} is running" in res.stdout
         
         # Test Stop
         res = cli("stop")

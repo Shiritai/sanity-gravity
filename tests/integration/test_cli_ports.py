@@ -6,8 +6,6 @@ import time
 
 import pytest
 
-pytestmark = pytest.mark.requires_image("ag-xfce-ssh", "ag-xfce-kasm")
-
 
 def is_port_open(port):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -22,7 +20,7 @@ class TestCLIPorts:
             return subprocess.run(cmd, shell=True, capture_output=True, text=True)
         return _run
 
-    def test_explicit_port_assignment(self, cli):
+    def test_explicit_port_assignment(self, cli, target_tag):
         """Test that explicit port assignment (-p) is respected even with custom names."""
         name = "test-explicit-port"
         port = "2299"
@@ -31,7 +29,7 @@ class TestCLIPorts:
         cli(f"down -n {name}")
         
         try:
-            res = cli(f"up -v ag-xfce-ssh -p {port} -n {name} --skip-check")
+            res = cli(f"up -v {target_tag} -p {port} -n {name} --skip-check")
             assert res.returncode == 0
             
             # Check output for assigned port
@@ -49,7 +47,7 @@ class TestCLIPorts:
             # Cleanup
             cli(f"down -n {name}")
             
-    def test_port_release_after_down(self, cli):
+    def test_port_release_after_down(self, cli, target_tag):
         """Test that ports are correctly released after down command."""
         name = "test-port-release"
         
@@ -58,16 +56,18 @@ class TestCLIPorts:
         
         assigned_ports = []
         try:
-            # Start with auto-assign (kasm has multiple ports)
-            res = cli(f"up -v ag-xfce-kasm -n {name} --skip-check")
+            # Start with auto-assign (a remote-gui connector has more
+            # ports than ssh)
+            res = cli(f"up -v {target_tag} -n {name} --skip-check")
             assert res.returncode == 0
             
             # Extract ports
-            # Kasm output: URL: https://localhost:32805, SSH: ssh -p 32804
+            # Every connector announces "ssh -p <port>"; kasm and vnc also
+            # "localhost:<port>" for their GUI ports.
             matches_ssh = re.findall(r"ssh -p (\d+)", res.stdout)
-            matches_kasm = re.findall(r"localhost:(\d+)", res.stdout)
+            matches_gui = re.findall(r"localhost:(\d+)", res.stdout)
             
-            assigned_ports = [int(p) for p in matches_ssh + matches_kasm]
+            assigned_ports = [int(p) for p in matches_ssh + matches_gui]
             # Remove duplicates if any
             assigned_ports = list(set(assigned_ports))
             

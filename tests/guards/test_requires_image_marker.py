@@ -59,27 +59,9 @@ def test_runs(target_tag, image):
 """
 
 
-_OFFICIAL_TAG_TEST = """
-import pytest
-
-@pytest.mark.requires_image("ag-xfce-kasm")
-def test_boots_the_image(image):
-    assert image == "sanity-gravity:ag-xfce-kasm"
-"""
-
-# gc is tier=deprecated: no CI build step ever promises its images.
-_DEPRECATED_TAG_TEST = """
-import pytest
-
-@pytest.mark.requires_image("gc-none-ssh")
-def test_boots_the_image(image):
-    assert image == "sanity-gravity:gc-none-ssh"
-"""
-
-
 def test_missing_image_skips_with_build_hint(pytester, monkeypatch):
-    monkeypatch.delenv("SANITY_REQUIRE_IMAGES", raising=False)
-    _project(pytester, _OFFICIAL_TAG_TEST, images=())
+    monkeypatch.setenv(support.TAGS_ENV, "ag-xfce-kasm")
+    _project(pytester, _IMAGE_TEST, images=())
     result = pytester.runpytest("-rs")
     result.assert_outcomes(skipped=1)
     result.stdout.fnmatch_lines(
@@ -89,40 +71,28 @@ def test_missing_image_skips_with_build_hint(pytester, monkeypatch):
 
 def test_strict_env_turns_the_skip_into_a_failure(pytester, monkeypatch):
     monkeypatch.setenv("SANITY_REQUIRE_IMAGES", "1")
-    _project(pytester, _OFFICIAL_TAG_TEST, images=())
+    monkeypatch.setenv(support.TAGS_ENV, "ag-xfce-kasm")
+    _project(pytester, _IMAGE_TEST, images=())
     result = pytester.runpytest()
     # pytest.fail during setup reports as an error, which is the point:
-    # nonzero exit, no green suite over a missing official image.
+    # nonzero exit, no green suite over a missing target image.
     outcomes = result.parseoutcomes()
     assert outcomes.get("passed", 0) == 0 and outcomes.get("skipped", 0) == 0
     assert outcomes.get("failed", 0) + outcomes.get("errors", 0) == 1
     assert result.ret != 0
 
 
-def test_strict_env_keeps_skipping_tags_outside_the_targets(pytester, monkeypatch):
-    """A job promises only the tags it built, so a missing image outside
-    them under SANITY_REQUIRE_IMAGES=1 is a truthful skip, not a lie."""
-    monkeypatch.setenv("SANITY_REQUIRE_IMAGES", "1")
-    monkeypatch.setenv(support.TAGS_ENV, " ".join(OFFICIAL_TAGS))
-    _project(pytester, _DEPRECATED_TAG_TEST, images=())
-    result = pytester.runpytest("-rs")
-    result.assert_outcomes(skipped=1)
-    result.stdout.fnmatch_lines(
-        ["*sanity-gravity:gc-none-ssh not built; run ./sanity-cli build gc-none-ssh*"]
-    )
-
-
 def test_present_image_runs_normally(pytester, monkeypatch):
-    monkeypatch.delenv("SANITY_REQUIRE_IMAGES", raising=False)
-    _project(pytester, _OFFICIAL_TAG_TEST, images=("sanity-gravity:ag-xfce-kasm",))
+    monkeypatch.setenv(support.TAGS_ENV, "ag-xfce-kasm")
+    _project(pytester, _IMAGE_TEST, images=("sanity-gravity:ag-xfce-kasm",))
     pytester.runpytest().assert_outcomes(passed=1)
 
 
 def test_requires_image_implies_requires_docker_for_selection(pytester, monkeypatch):
     """``-m "not requires_docker"`` is the no-daemon selection, so an
     image test must drop out of it without spelling both markers."""
-    monkeypatch.delenv("SANITY_REQUIRE_IMAGES", raising=False)
-    _project(pytester, _OFFICIAL_TAG_TEST + "\n\ndef test_hermetic():\n    pass\n")
+    monkeypatch.setenv(support.TAGS_ENV, "ag-xfce-kasm")
+    _project(pytester, _IMAGE_TEST + "\n\ndef test_hermetic():\n    pass\n")
     result = pytester.runpytest("-m", "not requires_docker", "-v")
     result.assert_outcomes(passed=1, deselected=1)
     result.stdout.fnmatch_lines(["*::test_hermetic PASSED*"])
@@ -200,7 +170,7 @@ def test_no_matching_target_tag_skips(pytester, monkeypatch):
     result.stdout.fnmatch_lines(["*no target tag with agent dsh in cx-none-ssh*"])
 
 
-def test_strict_env_fails_a_missing_target_tag(pytester, monkeypatch):
+def test_strict_env_fails_only_the_missing_target_tag(pytester, monkeypatch):
     monkeypatch.setenv("SANITY_REQUIRE_IMAGES", "1")
     monkeypatch.setenv(support.TAGS_ENV, "cx-none-ssh cc-none-ssh")
     _project(pytester, _IMAGE_TEST, images=("sanity-gravity:cx-none-ssh",))
@@ -240,3 +210,17 @@ def test_default_targets_cover_every_plugin():
     every = {(m.kind, m.slug) for m in get_registry().all_manifests()}
     assert every - covered == set()
     assert set(OFFICIAL_TAGS) <= set(support.default_target_tags())
+
+
+def test_a_test_naming_its_tag_is_a_usage_error(pytester):
+    """A tag written in a test keeps it off every other tag that fits."""
+    _project(pytester, """
+import pytest
+
+@pytest.mark.requires_image("ag-xfce-kasm")
+def test_boots(image):
+    pass
+""")
+    result = pytester.runpytest()
+    assert result.ret != 0
+    result.stdout.fnmatch_lines(["*requires_image*names its tags*"])
