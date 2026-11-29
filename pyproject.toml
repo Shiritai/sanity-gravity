@@ -118,7 +118,6 @@ forbidden_modules = [
     "sanity_gravity.core",
     "sanity_gravity.effects",
     "sanity_gravity.plugins",
-    "sanity_gravity.events",
     "subprocess",
     "os",
     "sys",
@@ -131,6 +130,11 @@ forbidden_modules = [
 name = "layering: cli on top, domain at the bottom"
 type = "layers"
 containers = ["sanity_gravity"]
+# Every child of the package must be one of the nine layers, so a new
+# top-level module cannot sit outside the layering. __init__ is the
+# container itself; __main__ is only the `python -m` entry point.
+exhaustive = true
+exhaustive_ignores = ["__main__"]
 layers = [
     "cli",
     "verbs",

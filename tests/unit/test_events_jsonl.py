@@ -10,8 +10,8 @@ import inspect
 import io
 import json
 
-from sanity_gravity import events as ev_mod
 from sanity_gravity.core.reporter import JsonlSink
+from sanity_gravity.domain import events as ev_mod
 
 
 def _all_concrete_events():

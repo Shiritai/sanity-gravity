@@ -16,7 +16,7 @@ from sanity_gravity.core.reporter import (
 )
 
 # Make the package importable the same way sanity-cli does.
-from sanity_gravity.events import (
+from sanity_gravity.domain.events import (
     AccessInfo,
     CommandIssued,
     Header,
@@ -153,7 +153,7 @@ def test_reporter_close_propagates_to_sinks(tmp_path):
 def test_reporter_start_emits_run_started_first():
     """``start()`` must emit exactly one ``RunStarted`` event, stamped
     with the reporter's run_id, before any other events."""
-    from sanity_gravity.events import RunStarted
+    from sanity_gravity.domain.events import RunStarted
 
     rec = RecorderSink()
     r = Reporter(sinks=[rec], run_id="runstart")
@@ -172,7 +172,7 @@ def test_ansi_sink_renders_run_started_banner(tmp_path):
     28aae39. A regression here means users see no startup banner and
     don't know where the run's logs landed.
     """
-    from sanity_gravity.events import RunStarted
+    from sanity_gravity.domain.events import RunStarted
 
     buf = io.StringIO()
     sink = AnsiSink(buf)

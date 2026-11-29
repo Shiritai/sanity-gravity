@@ -233,11 +233,11 @@ sanity_gravity/
 ├── verbs/       # one file per CLI verb (build, up, down, status, …)
 ├── core/        # microkernel: orchestrator, eventbus, reporter, command
 ├── domain/      # pure data: Tag, Phase, capability solver
+│   └── events.py  # event hierarchy emitted by Reporter
 ├── effects/     # Effect-First execution: Action types + Executor (dry-run)
 ├── compose/     # type-safe docker-compose YAML builder
 ├── plugins/     # manifest loader + PluginRegistry
-├── infra/       # I/O implementations (proxy_manager, …)
-└── events.py    # event hierarchy emitted by Reporter
+└── infra/       # I/O implementations (proxy_manager, …)
 ```
 
 Layer rules (enforced by code review, not yet by import-linter):
