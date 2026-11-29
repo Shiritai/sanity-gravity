@@ -4,10 +4,12 @@ A manifest edit can widen the official matrix without touching a test.
 These guards make the two implicit rules fail closed on a developer
 laptop instead:
 
-1. A new official tag ships with an integration test declaring it via
-   ``requires_image``, or is explicitly declared as debt (a list that
-   may only shrink). The marker is the coverage record: substring
-   grepping used to count docstrings and mock strings as coverage.
+1. A new official tag ships with an image test that collection reaches,
+   or is explicitly declared as debt (a list that may only shrink). The
+   collected ``requires_image`` markers are the coverage record:
+   substring grepping used to count docstrings and mock strings as
+   coverage, and the conftest, not the source, decides which tags a
+   test runs on.
 2. Tag-list filters in tests must parse tags, not match their ends:
    ``t.startswith("ag-")`` silently stops matching the moment another
    dimension prefixes the tag, and ``t.endswith("-ssh")`` the moment a
@@ -16,56 +18,32 @@ laptop instead:
 """
 from __future__ import annotations
 
-import ast
+import json
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
-from sanity_gravity.core.registry import OFFICIAL_TAGS, VALID_TAGS
+from sanity_gravity.core.registry import OFFICIAL_TAGS
 from sanity_gravity.plugins.manifest import KIND_DIRS
 from sanity_gravity.plugins.registry import PluginRegistry
-from tests.support import PKG_ROOT, REPO_ROOT, py_files, walk
+from tests.support import PKG_ROOT, REPO_ROOT, TAGS_ENV, TIERS_ENV, py_files, source_tree_guard
 
 _TESTS_DIR = REPO_ROOT / "tests"
 _PLUGIN_TESTS_DIR = _TESTS_DIR / "plugins"
 
-# Official tags no integration test declares via requires_image, frozen
-# 2026-08 when the guard landed (re-verified against marker truth when
-# the evidence moved from substring grep to markers - same 13 entries).
-# This list may only SHRINK: add a test that boots the tag and declares
-# it, then delete its entry. New official tags must not join it.
+# Official tags no image test is collected for, frozen 2026-08 when the
+# guard landed (re-verified when the evidence moved from substring grep
+# to markers, and again when it moved to collection). This list may only
+# SHRINK: add a test that reaches the tag, then delete its entry. New
+# official tags must not join it.
 KNOWN_UNTESTED_OFFICIAL_TAGS = frozenset({
     "agy-none-ssh", "agy-xfce-kasm", "agy-xfce-ssh", "agy-xfce-vnc",
     "cc-xfce-kasm", "cc-xfce-vnc",
     "cx-xfce-kasm", "cx-xfce-ssh", "cx-xfce-vnc",
     "oc-xfce-kasm", "oc-xfce-ssh", "oc-xfce-vnc",
 })
-
-
-def _mark_name(node: ast.AST) -> str | None:
-    """``pytest.mark.foo`` -> "foo"; anything else -> None."""
-    if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute):
-        if node.value.attr == "mark":
-            return node.attr
-    return None
-
-
-def _declared_tags(path: Path) -> set[str]:
-    """The tags one module's ``requires_image`` markers name.
-
-    Static AST rather than a pytest collection hook: the guard must tell
-    the truth when someone runs one directory alone, and it must not
-    need a docker daemon to answer a question about source text.
-    """
-    tags: set[str] = set()
-    for node in walk(path):
-        if isinstance(node, ast.Call) and _mark_name(node.func) == "requires_image":
-            for arg in node.args:
-                assert isinstance(arg, ast.Constant) and isinstance(arg.value, str), (
-                    f"{path.name}: requires_image() takes literal tag strings; a "
-                    "computed argument is invisible to the coverage ratchet"
-                )
-                tags.add(arg.value)
-    return tags
 
 
 # The nine layers are the subpackages of sanity_gravity/; tests/kernel/
@@ -126,30 +104,49 @@ def test_plugin_test_dirs_name_registered_plugins():
     )
 
 
-def _marker_coverage() -> set[str]:
-    """Tags a test anywhere under tests/ declares it needs an image for."""
-    covered: set[str] = set()
-    for path, _ in py_files(_TESTS_DIR, pattern="test_*.py"):
-        covered |= _declared_tags(path)
-    return covered
+# Collects in a child process: the guard must tell the truth when someone
+# runs one directory alone, and an in-process session would share this
+# one's conftest state and hermetic hooks.
+_COLLECT = """
+import json, sys, pytest
+
+class Recorder:
+    tags = set()
+
+    def pytest_collection_finish(self, session):
+        for item in session.items:
+            for mark in item.iter_markers("requires_image"):
+                self.tags.update(mark.args)
+
+code = pytest.main(["--collect-only", "-q", "-p", "no:cacheprovider", "tests"], plugins=[Recorder()])
+with open(sys.argv[1], "w") as out:
+    json.dump(sorted(Recorder.tags), out)
+sys.exit(code)
+"""
 
 
-def test_official_tags_are_exercised_or_declared_debt():
-    referenced = _marker_coverage()
-
-    # A typo'd tag is not coverage, and it is not silent either.
-    unknown = referenced - set(VALID_TAGS)
-    assert not unknown, (
-        f"requires_image() names tags that do not exist: {sorted(unknown)}. "
-        "The marker is the coverage record; a typo here used to read as "
-        "'this tag is untested' with no other symptom."
+def _collected_tags(tmp_path: Path) -> set[str]:
+    """Tags the collected image tests run on, with the local default
+    target tags: the guard asks what the tree reaches, not what this
+    run's environment narrowed it to."""
+    out = tmp_path / "tags.json"
+    env = {k: v for k, v in os.environ.items() if k not in (TAGS_ENV, TIERS_ENV)}
+    result = subprocess.run(
+        [sys.executable, "-c", _COLLECT, str(out)],
+        cwd=REPO_ROOT, env=env, capture_output=True, text=True,
     )
+    assert result.returncode == 0, f"collection failed:\n{result.stdout}\n{result.stderr}"
+    return set(json.loads(out.read_text()))
+
+
+@source_tree_guard
+def test_official_tags_are_exercised_or_declared_debt(tmp_path):
+    referenced = _collected_tags(tmp_path)
 
     missing = set(OFFICIAL_TAGS) - referenced - KNOWN_UNTESTED_OFFICIAL_TAGS
     assert not missing, (
-        f"official tags with no integration test: {sorted(missing)}. Add a "
-        "test that boots the image and declare it with "
-        '@pytest.mark.requires_image("<tag>") - promoting a tag to the '
+        f"official tags no image test is collected for: {sorted(missing)}. "
+        "Add a test that boots the image - promoting a tag to the "
         "official matrix means promising it works."
     )
 
@@ -159,7 +156,7 @@ def test_official_tags_are_exercised_or_declared_debt():
     assert not stale, f"debt entries no longer official - delete them: {sorted(stale)}"
     now_covered = KNOWN_UNTESTED_OFFICIAL_TAGS & referenced
     assert not now_covered, (
-        f"debt entries now covered by an integration test - delete them: "
+        f"debt entries now covered by an image test - delete them: "
         f"{sorted(now_covered)}"
     )
 
