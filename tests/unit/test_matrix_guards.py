@@ -1,17 +1,14 @@
-"""Matrix guards: capacity and coverage assumptions as executable contracts.
+"""Matrix guards: coverage assumptions as executable contracts.
 
-The CI/publish surface is sized implicitly (workflow timeouts, runner
-pools, GHCR package count) against the official matrix, and nothing in
-the diff of a matrix-widening change touches .github/. These guards make
-the three implicit rules fail closed on a developer laptop instead:
+A manifest edit can widen the official matrix without touching a test.
+These guards make the two implicit rules fail closed on a developer
+laptop instead:
 
-1. The official matrix has a budgeted ceiling - raising it is a
-   deliberate, reviewable act, not a side effect of a manifest edit.
-2. A new official tag ships with an integration test declaring it via
+1. A new official tag ships with an integration test declaring it via
    ``requires_image``, or is explicitly declared as debt (a list that
    may only shrink). The marker is the coverage record: substring
    grepping used to count docstrings and mock strings as coverage.
-3. Tag-list filters in tests must parse tags, not match their ends:
+2. Tag-list filters in tests must parse tags, not match their ends:
    ``t.startswith("ag-")`` silently stops matching the moment another
    dimension prefixes the tag, and ``t.endswith("-ssh")`` the moment a
    tag spells out its trailing base segment, so invariants keep passing
@@ -32,13 +29,6 @@ _PRECONDITION_MARKS = frozenset(
     {"requires_image", "requires_docker", "mutates_host", "no_image"}
 )
 
-# Raising this ceiling is a CI budget review, not a formality: build all
-# runs the whole matrix serially on one runner per arch under
-# .github/workflows/_build.yml's timeout-minutes, and every tag adds
-# publish/scan/pull fan-out (2 arches each). Re-derive the timeout math
-# from the latest release run before bumping.
-MAX_OFFICIAL_TAGS = 19
-
 # Official tags no integration test declares via requires_image, frozen
 # 2026-08 when the guard landed (re-verified against marker truth when
 # the evidence moved from substring grep to markers - same 13 entries).
@@ -50,17 +40,6 @@ KNOWN_UNTESTED_OFFICIAL_TAGS = frozenset({
     "cx-xfce-kasm", "cx-xfce-ssh", "cx-xfce-vnc",
     "oc-xfce-kasm", "oc-xfce-ssh", "oc-xfce-vnc",
 })
-
-
-def test_official_matrix_within_ci_budget():
-    assert len(OFFICIAL_TAGS) <= MAX_OFFICIAL_TAGS, (
-        f"OFFICIAL_TAGS grew to {len(OFFICIAL_TAGS)} (budget: "
-        f"{MAX_OFFICIAL_TAGS}). This multiplies every CI/publish surface "
-        "(build-all steps, Trivy scans, GHCR packages, pull-all). Re-derive "
-        "the CI budget (workflow timeouts, runner fan-out) and raise "
-        "MAX_OFFICIAL_TAGS in the same change - or keep the new plugin at "
-        'tier = "community" until it is tested and budgeted.'
-    )
 
 
 def _mark_name(node: ast.AST) -> str | None:

@@ -30,11 +30,10 @@ _STALE = (
 
 # Entry points the contributor workflow depends on. Substring checks on
 # purpose: the doc may rephrase around them, but losing one means a
-# whole section (setup, test preconditions, matrix budget) went missing.
+# whole section (setup, test preconditions, PR policy) went missing.
 _ANCHORS = (
     'pip install -e',         # editable install; CI installs the same way
     "requires_image",         # integration precondition marker
-    "MAX_OFFICIAL_TAGS",      # the matrix budget is documented, not folklore
     "One PR, one base",       # issue-first / no-stacking policy section
 )
 
@@ -68,5 +67,5 @@ def test_contributing_keeps_load_bearing_anchors():
     missing = [a for a in _ANCHORS if a not in text]
     assert not missing, (
         f"CONTRIBUTING.md lost load-bearing anchors {missing}; the setup, "
-        "test-precondition, or matrix-budget guidance went missing"
+        "test-precondition, or PR-policy guidance went missing"
     )

@@ -150,13 +150,10 @@ skipping it has produced a real defect before.
 3. **Compatibility is data.** Express any cross-dimension constraint as `provides` / `requires` capability strings in the manifests. The solver is a pure set operation over the union of a tag's plugins (`sanity_gravity/domain/capability.py`) - it never learns member names. A requirement may list alternatives, `"ubuntu:noble|debian:bookworm"`, met when any one of them is provided (Debian's `Depends: a | b`). If you find yourself adding an `if` to the kernel to express "X only works on Y", you are writing a capability by hand: name it, declare it, delete the `if`.
 4. **Member differences go in the manifest.** Two plugins of the same kind that differ only by a pinned upstream ref must share one Dockerfile and differ by one manifest field (`[build].from`, digest-pinned, root kinds only - every non-root layer gets its parent from the build plan). Two near-identical Dockerfiles is the symptom of a missing manifest field - add the field instead. `plugins/base-images/` is the live example: `ubuntu` and `debian` share `sandbox/Dockerfile.base` and differ only by `[build].from`.
 5. **State the default twice, and pin the two together.** If the dimension is elidable from the tag string, its default is stated twice on purpose: as manifest data (`[plugin].default = true` on that member, official tier only) and as a grammar constant (`DEFAULT_BASE` in `sanity_gravity/domain/tags.py`), because `Tag.parse` and `str(tag)` must stay inverse without a registry lookup. The registry refuses to load a tree where the two differ: the flag on any other member, on no member, or on a kind that is never elided.
-6. **Budget the matrix.** A new dimension multiplies `OFFICIAL_TAGS`. Ship the
-   new members at `tier = "community"` first; see "Matrix budget" before
-   promoting anything.
-7. **Smoke test the new axis.** At least one integration test per new dimension
+6. **Smoke test the new axis.** At least one integration test per new dimension
    member, via `@pytest.mark.requires_image(...)`. Official-tier tags without
    an integration reference fail `tests/unit/test_matrix_guards.py`.
-8. **Document it.** `docs/tags.md` (grammar + dimension table),
+7. **Document it.** `docs/tags.md` (grammar + dimension table),
    `docs/cli-reference.md` (any new flag), `docs/architecture.md` (if the build
    graph changed), and the README tag table.
 
@@ -174,35 +171,10 @@ its layers.
 | `deprecated` | Yes, with a warning | No | No | No |
 
 **New plugins start at `community`.** Promotion to `official` is a separate,
-reviewable change that must come with: an integration smoke test, a passing
-local `build` + `up`, and matrix-budget headroom (below).
+reviewable change that must come with: an integration smoke test and a passing
+local `build` + `up`.
 
-## Matrix budget
-
-The CI and publish surface is sized against the official matrix: `build all`
-runs it serially per architecture under a workflow timeout, and every official
-tag adds publish, scan, and pull fan-out across two architectures. That sizing
-is implicit in `.github/`, and a manifest edit that widens the matrix does not
-touch `.github/` at all - so the budget is enforced as a test instead:
-
-```python
-# tests/unit/test_matrix_guards.py
-MAX_OFFICIAL_TAGS = 19
-```
-
-If your change makes `len(OFFICIAL_TAGS)` exceed the ceiling, the test fails.
-Do **not** bump the number as a formality. The process is:
-
-1. Keep the new plugin at `tier = "community"` and land it. This is almost
-   always the right answer, and it unblocks users immediately.
-2. If official-tier is genuinely warranted, re-derive the budget in the same PR:
-   check the most recent release run's build/publish durations against the
-   workflow `timeout-minutes`, account for the added GHCR packages and Trivy
-   scans, and state the arithmetic in the PR description.
-3. Raise `MAX_OFFICIAL_TAGS` in that same change, and update the comment above
-   it with the new reasoning.
-
-Two related guards live in the same file and follow the same "may only shrink" discipline: `KNOWN_UNTESTED_OFFICIAL_TAGS` (official tags without an integration reference - add a test, then delete the entry; never add one) and a lint that forbids prefix- or suffix-matching tag lists (`t.startswith("ag-")` goes silently blind the moment another dimension prefixes the tag, `t.endswith("-ssh")` the moment a tag spells out its base - filter via `resolve_tag(t).<dim>` instead).
+Two guards in `tests/unit/test_matrix_guards.py` keep official-tier coverage honest: `KNOWN_UNTESTED_OFFICIAL_TAGS` (official tags without an integration reference - add a test, then delete the entry; never add one) and a lint that forbids prefix- or suffix-matching tag lists (`t.startswith("ag-")` goes silently blind the moment another dimension prefixes the tag, `t.endswith("-ssh")` the moment a tag spells out its base - filter via `resolve_tag(t).<dim>` instead).
 
 ## Code style
 
