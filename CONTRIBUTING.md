@@ -99,7 +99,7 @@ need with one of the three markers. A test with no marker is hermetic, and
   matrix to work on one agent.
 - **In CI (`SANITY_REQUIRE_IMAGES=1`)**: a missing image is a **failure**, not
   a skip. This is deliberate: a broken build step must not silently turn the
-  integration suite green by skipping everything. CI sets `SANITY_TEST_TAGS`
+  image tests green by skipping everything. CI sets `SANITY_TEST_TAGS`
   to the tags it built, so no test asks for an image the job never promised.
 
 **Which tags an image test runs on.** An image test names no tag; writing
