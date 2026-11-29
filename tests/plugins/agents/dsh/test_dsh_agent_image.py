@@ -1,42 +1,17 @@
 """Integration tests for the ``dsh`` (DeepSeek Harness) agent image.
 
-Spins up the real ``sanity-gravity:dsh-none-ssh`` container and asserts
-the harness launcher is installed and runnable by the non-root sandbox
-user. The layer installs the hash-pinned runtime wheel into a root-owned
+Spins up every target tag with dsh and asserts the harness launcher is
+installed and runnable by the non-root sandbox user. The layer installs the hash-pinned runtime wheel into a root-owned
 venv and fronts it with a /usr/local/bin/dsh wrapper that defaults
 DSH_HOME and DSH_TELEMETRY_MODE for every entry path (ssh sessions get a
 fresh PAM environment, so Dockerfile ENV alone would not reach them) --
 these tests are the regression guard for that wrapper.
-
-Community tier: skipped automatically when the image has not been built
-locally (``./sanity-cli build dsh-none-ssh``), and CI never builds it,
-so the skip stays truthful there too.
 """
 import time
-
-import pytest
-
-from tests.utils import wait_for_log, wait_for_port
-
-pytestmark = pytest.mark.requires_image("dsh-none-ssh")
 
 
 class TestDeepSeekHarnessAgent:
     """Integration tests for dsh (DeepSeek Harness) agent containers."""
-
-    def test_dsh_startup(self, clean_container, docker_cli, host_env, free_port, image):
-        container_name = clean_container("sanity-test-dsh-startup")
-        port = free_port()
-
-        docker_cli.run_container(
-            name=container_name,
-            image=image,
-            ports={str(port): "22"},
-            env=host_env,
-        )
-
-        assert wait_for_log(container_name, "supervisord started")
-        assert wait_for_port(port)
 
     def test_dsh_binary_exists(self, clean_container, docker_cli, host_env, image):
         container_name = clean_container("sanity-test-dsh-binary")

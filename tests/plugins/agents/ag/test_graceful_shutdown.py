@@ -1,8 +1,8 @@
 """Tests for Antigravity graceful shutdown mechanism.
 
 Static tests verify configuration correctness (no Docker required).
-Integration tests spin up a kasm container and verify actual docker stop/restart
-triggers the SIGTERM trap and graceful shutdown handler in entrypoint.sh.
+Integration tests spin up a remote-desktop container and verify actual docker
+stop/restart triggers the SIGTERM trap and graceful shutdown handler in entrypoint.sh.
 """
 import os
 import shlex
@@ -13,9 +13,8 @@ import pytest
 import yaml
 
 from sanity_gravity.domain.naming import Naming
-from sanity_gravity.domain.tags import Tag
 from tests.support import REPO_ROOT
-from tests.utils import wait_for_log
+from tests.utils import wait_for_desktop, wait_for_log
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -42,7 +41,7 @@ DOCKERFILE_BASE = os.path.join(
     REPO_ROOT, "sandbox", "Dockerfile.base",
 )
 
-CONTAINER_STARTUP_TIMEOUT = 30  # seconds to wait for kasm + X session
+CONTAINER_STARTUP_TIMEOUT = 30  # seconds to wait for the display server + X session
 
 
 def _load_compose_for_tag(tag):
@@ -165,17 +164,16 @@ class TestGracefulShutdownConfig:
 # ---------------------------------------------------------------------------
 
 @pytest.fixture(scope="class")
-def graceful_container(request):
-    """Spin up a kasm container for graceful shutdown testing.
+def graceful_container(target_tag):
+    """Spin up a remote-desktop container for graceful shutdown testing.
 
     Uses scope="class" so the container is shared across tests in a class
     and rebuilt (via docker start) when a test stops it. Class scope also
     means the function-scoped `image` fixture is out of reach, so the
-    image ref is derived here from the class's own requires_image marker
-    via the production grammar.
+    image ref is derived here from the target tag, which the conftest
+    parametrizes per class.
     """
-    (tag,) = request.node.get_closest_marker("requires_image").args
-    image = Naming(Tag.parse(tag)).image()
+    image = Naming(target_tag).image()
     name = "sanity-test-graceful-shutdown"
     uid = str(os.getuid())
     gid = str(os.getgid())
@@ -195,9 +193,9 @@ def graceful_container(request):
         check=True,
     )
 
-    # Wait for kasm + X session to be ready
-    assert wait_for_log(name, "success: kasmvnc", timeout=CONTAINER_STARTUP_TIMEOUT), \
-        "Container did not start kasmvnc in time"
+    # Wait for the display server + X session to be ready
+    assert wait_for_desktop(name, target_tag.connector, timeout=CONTAINER_STARTUP_TIMEOUT), \
+        "Container did not start its display server in time"
 
     yield name, user
 
@@ -205,9 +203,9 @@ def graceful_container(request):
     _run(f"docker rm -f {name}")
 
 
-@pytest.mark.requires_image("ag-xfce-kasm")
+@pytest.mark.tag_provides("remote-gui")
 class TestGracefulShutdownIntegration:
-    """Integration tests that spin up their own kasm container."""
+    """Integration tests that spin up their own remote-desktop container."""
 
     def test_xdotool_available(self, graceful_container):
         name, user = graceful_container

@@ -50,3 +50,14 @@ def wait_for_http(url, expected_code=None, expected_text=None, timeout=15):
             return True
         time.sleep(1)
     return False
+
+
+#: The supervisord program that serves the display, per remote-gui
+#: connector. An ssh tag starts no display, so it has no entry.
+DISPLAY_PROGRAMS = {"kasm": "kasmvnc", "vnc": "tigervnc"}
+
+
+def wait_for_desktop(container_name, connector, timeout=30):
+    """Wait until the connector's display server is up: supervisord logs
+    ``success: <program>`` once the program has stayed running."""
+    return wait_for_log(container_name, f"success: {DISPLAY_PROGRAMS[connector]}", timeout)
