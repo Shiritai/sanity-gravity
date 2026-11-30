@@ -21,7 +21,7 @@ pip install -e ".[test]"   # the package + pytest, hypothesis, requests, urllib3
 Install through the `test` extra rather than hand-picking packages: CI installs
 the exact same way (`pip install -e ".[test]"`), so a dependency added to
 `pyproject.toml` reaches CI without editing YAML - a contract test
-(`tests/unit/test_packaging_contract.py`) enforces that there is no second,
+(`tests/guards/test_packaging_contract.py`) enforces that there is no second,
 hand-copied dependency list.
 
 Repository layout:
@@ -33,17 +33,26 @@ Repository layout:
 | `sanity_gravity/` | The CLI package - `domain/` (value objects: tags, naming, plans), `plugins/` (manifest + registry), `hooks/` (per-verb phase logic), `verbs/`, `cli/` |
 | `sanity-cli` | Entry point wrapper around `sanity_gravity.cli.main` |
 | `config/` | Generated compose files, one per tag (gitignored - never hand-edit) |
-| `tests/unit/`, `tests/integration/` | See "Running tests" |
+| `tests/` | See "Running tests" |
 | `docs/` | Architecture, tag system, CLI reference, CI/CD, Bring Your Own Agent |
 
 ## Running tests
 
 ```bash
-python -m pytest tests/unit                 # fast, hermetic, no Docker
 python -m pytest -m "not requires_docker"   # all tests that need no daemon (CI's hermetic job)
-python -m pytest tests/integration          # needs Docker and built images
+python -m pytest tests/plugins/agents/cx    # one plugin's tests, hermetic and image
 ./sanity-cli test                           # the whole suite, as CI's image jobs run it
 ```
+
+A test's directory says which unit it verifies:
+
+| Directory | What it verifies |
+|:----------|:-----------------|
+| `tests/plugins/<kind>/<slug>/` | One plugin, parallel to `plugins/<kind>/<slug>/`: its manifest, Dockerfile, rootfs scripts and installed tools |
+| `tests/plugins/` | Contracts across plugins, such as every `display` plugin shipping a session launcher |
+| `tests/images/` | `sandbox/` and what every tag must do: boot, user mapping, the browser |
+| `tests/guards/` | The repo's own rules, read from source, workflows and docs, and the test machinery itself |
+| `tests/unit/`, `tests/integration/` | The `sanity_gravity/` package |
 
 A test says what it needs from the host with one of three markers:
 
@@ -78,10 +87,9 @@ round trip rewrites and restarts the `sanity-gravity-proxy` systemd user unit.
 They run only with `SANITY_DISPOSABLE_HOST=1` and are skipped everywhere else.
 Set it only on a machine you can throw away: CI sets it; locally, use a VM.
 
-**Integration tests** run against locally built images. Every file under
-`tests/integration/` declares one of the three markers, or
-`@pytest.mark.no_image` for a hermetic test that says so (a meta-test enforces
-this - "forgot the marker" must be distinguishable from "needs nothing").
+**Integration tests** run against locally built images and declare what they
+need with one of the three markers. A test with no marker is hermetic, and
+`tests/hermetic.py` fails it if it touches docker anyway.
 
 `requires_image` marker semantics:
 
@@ -105,7 +113,7 @@ Build what you need first:
 
 > **Note.** The marker is the single place a test names an image. Do not
 > hand-roll `docker image inspect` guards or module-level `pytest.mark.skipif`
-> for this - `tests/unit/test_matrix_guards.py` enforces the convention, and
+> for this - `tests/guards/test_matrix_guards.py` enforces the convention, and
 > the coverage ratchet reads the markers.
 
 ## Adding an agent, desktop, or connector
@@ -145,18 +153,15 @@ skipping it has produced a real defect before.
    `Naming` object (`sanity_gravity/domain/naming.py`). If the new dimension
    changes how a name is rendered, change the one method that renders it. A
    hand-written f-string that embeds a tag fails
-   `tests/unit/test_naming_guard.py`, and `layer`/`parse_layer` must stay
+   `tests/guards/test_naming_guard.py`, and `layer`/`parse_layer` must stay
    mutually inverse (a Hypothesis round-trip property asserts exactly that).
 3. **Compatibility is data.** Express any cross-dimension constraint as `provides` / `requires` capability strings in the manifests. The solver is a pure set operation over the union of a tag's plugins (`sanity_gravity/domain/capability.py`) - it never learns member names. A requirement may list alternatives, `"ubuntu:noble|debian:bookworm"`, met when any one of them is provided (Debian's `Depends: a | b`). If you find yourself adding an `if` to the kernel to express "X only works on Y", you are writing a capability by hand: name it, declare it, delete the `if`.
 4. **Member differences go in the manifest.** Two plugins of the same kind that differ only by a pinned upstream ref must share one Dockerfile and differ by one manifest field (`[build].from`, digest-pinned, root kinds only - every non-root layer gets its parent from the build plan). Two near-identical Dockerfiles is the symptom of a missing manifest field - add the field instead. `plugins/base-images/` is the live example: `ubuntu` and `debian` share `sandbox/Dockerfile.base` and differ only by `[build].from`.
 5. **State the default twice, and pin the two together.** If the dimension is elidable from the tag string, its default is stated twice on purpose: as manifest data (`[plugin].default = true` on that member, official tier only) and as a grammar constant (`DEFAULT_BASE` in `sanity_gravity/domain/tags.py`), because `Tag.parse` and `str(tag)` must stay inverse without a registry lookup. The registry refuses to load a tree where the two differ: the flag on any other member, on no member, or on a kind that is never elided.
-6. **Budget the matrix.** A new dimension multiplies `OFFICIAL_TAGS`. Ship the
-   new members at `tier = "community"` first; see "Matrix budget" before
-   promoting anything.
-7. **Smoke test the new axis.** At least one integration test per new dimension
+6. **Smoke test the new axis.** At least one integration test per new dimension
    member, via `@pytest.mark.requires_image(...)`. Official-tier tags without
-   an integration reference fail `tests/unit/test_matrix_guards.py`.
-8. **Document it.** `docs/tags.md` (grammar + dimension table),
+   an integration reference fail `tests/guards/test_matrix_guards.py`.
+7. **Document it.** `docs/tags.md` (grammar + dimension table),
    `docs/cli-reference.md` (any new flag), `docs/architecture.md` (if the build
    graph changed), and the README tag table.
 
@@ -174,35 +179,10 @@ its layers.
 | `deprecated` | Yes, with a warning | No | No | No |
 
 **New plugins start at `community`.** Promotion to `official` is a separate,
-reviewable change that must come with: an integration smoke test, a passing
-local `build` + `up`, and matrix-budget headroom (below).
+reviewable change that must come with: an integration smoke test and a passing
+local `build` + `up`.
 
-## Matrix budget
-
-The CI and publish surface is sized against the official matrix: `build all`
-runs it serially per architecture under a workflow timeout, and every official
-tag adds publish, scan, and pull fan-out across two architectures. That sizing
-is implicit in `.github/`, and a manifest edit that widens the matrix does not
-touch `.github/` at all - so the budget is enforced as a test instead:
-
-```python
-# tests/unit/test_matrix_guards.py
-MAX_OFFICIAL_TAGS = 19
-```
-
-If your change makes `len(OFFICIAL_TAGS)` exceed the ceiling, the test fails.
-Do **not** bump the number as a formality. The process is:
-
-1. Keep the new plugin at `tier = "community"` and land it. This is almost
-   always the right answer, and it unblocks users immediately.
-2. If official-tier is genuinely warranted, re-derive the budget in the same PR:
-   check the most recent release run's build/publish durations against the
-   workflow `timeout-minutes`, account for the added GHCR packages and Trivy
-   scans, and state the arithmetic in the PR description.
-3. Raise `MAX_OFFICIAL_TAGS` in that same change, and update the comment above
-   it with the new reasoning.
-
-Two related guards live in the same file and follow the same "may only shrink" discipline: `KNOWN_UNTESTED_OFFICIAL_TAGS` (official tags without an integration reference - add a test, then delete the entry; never add one) and a lint that forbids prefix- or suffix-matching tag lists (`t.startswith("ag-")` goes silently blind the moment another dimension prefixes the tag, `t.endswith("-ssh")` the moment a tag spells out its base - filter via `resolve_tag(t).<dim>` instead).
+Two guards in `tests/guards/test_matrix_guards.py` keep official-tier coverage honest: `KNOWN_UNTESTED_OFFICIAL_TAGS` (official tags without an integration reference - add a test, then delete the entry; never add one) and a lint that forbids prefix- or suffix-matching tag lists (`t.startswith("ag-")` goes silently blind the moment another dimension prefixes the tag, `t.endswith("-ssh")` the moment a tag spells out its base - filter via `resolve_tag(t).<dim>` instead).
 
 ## Code style
 
@@ -245,8 +225,8 @@ never as an open chain.
 1. Branch from `main`.
 2. Keep the change focused: one concern per PR. Mechanical refactors and
    behavior changes go in separate commits (ideally separate PRs).
-3. Run `python -m pytest tests/unit` locally; run the integration tests for the
-   tags you touched.
+3. Run `python -m pytest -m "not requires_docker"` locally; run the image tests
+   for the tags you touched.
 4. Write a commit message that states the *why*. The subject line follows
    `type(scope): imperative summary` (e.g. `fix(manifest): reject plugin slugs
    outside ^[a-z][a-z0-9]*$`).

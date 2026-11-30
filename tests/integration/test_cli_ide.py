@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import os
 import subprocess
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -16,11 +15,7 @@ import pytest
 from sanity_gravity.domain.errors import SanityError
 from sanity_gravity.verbs import ide as ide_verb
 from tests.conftest import container_record
-
-pytestmark = pytest.mark.no_image
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-
+from tests.support import REPO_ROOT as _REPO_ROOT
 
 _REPO = str(_REPO_ROOT)
 

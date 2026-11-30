@@ -5,11 +5,9 @@ The agent slug is the 2-char ``cx``; the installed binary is still
 interaction with the manifest-driven kernel (registry discovery,
 capability solver, compose env passthrough). No Docker is involved --
 the container-side install is covered by
-``tests/integration/test_cx_agent.py``.
+``tests/plugins/agents/cx/test_cx_agent_image.py``.
 """
 from __future__ import annotations
-
-from pathlib import Path
 
 import pytest
 
@@ -23,9 +21,7 @@ from sanity_gravity.plugins.registry import (
     default_registry,
     reset_default_registry,
 )
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-
+from tests.support import REPO_ROOT as _REPO_ROOT
 
 PLUGINS_DIR = _REPO_ROOT / "plugins"
 

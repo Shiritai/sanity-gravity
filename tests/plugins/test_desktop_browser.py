@@ -14,7 +14,7 @@ the desktop layers invoke it identically, and no plugin grows its own.
 
 Structural, not behavioural: no image is built here, so this says the
 recipe is invoked, not that Chrome starts. That half is
-``tests/integration/test_desktop_browser.py``.
+``tests/images/test_desktop_browser.py``.
 """
 from __future__ import annotations
 

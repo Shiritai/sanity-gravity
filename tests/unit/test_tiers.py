@@ -26,8 +26,7 @@ import pytest
 
 from sanity_gravity.domain.tags import DEFAULT_BASE, Tag
 from sanity_gravity.plugins.registry import PluginRegistry
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+from tests.support import REPO_ROOT as _REPO_ROOT
 
 
 def _write_manifest(

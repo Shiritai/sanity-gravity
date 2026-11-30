@@ -6,7 +6,7 @@ a developer preview (rc-only releases), so the plugin lands at
 matrix. These tests exercise only the manifest and its interaction with
 the manifest-driven kernel (registry discovery, capability solver, tier
 enumeration). No Docker is involved -- the container-side install is
-covered by ``tests/integration/test_dsh_agent.py``.
+covered by ``tests/plugins/agents/dsh/test_dsh_agent_image.py``.
 
 The full dsh-* tag list is derived (``_dsh_valid_tags``) rather than
 spelled out: a hardcoded list silently stops growing the moment a new
@@ -16,8 +16,6 @@ anchor that has to solve on its own, independent of whatever the
 derivation computes.
 """
 from __future__ import annotations
-
-from pathlib import Path
 
 import pytest
 
@@ -31,9 +29,7 @@ from sanity_gravity.plugins.registry import (
     default_registry,
     reset_default_registry,
 )
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-
+from tests.support import REPO_ROOT as _REPO_ROOT
 
 PLUGINS_DIR = _REPO_ROOT / "plugins"
 

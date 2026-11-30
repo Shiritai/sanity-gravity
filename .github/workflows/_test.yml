@@ -21,6 +21,9 @@ jobs:
   test:
     name: Integration Tests (${{ inputs.arch }})
     runs-on: ${{ inputs.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    # Stops a hung run well before GitHub's 360-minute default. It is not
+    # a time budget: a run that grows slower needs no change here.
+    timeout-minutes: 120
     permissions:
       contents: read
       packages: read

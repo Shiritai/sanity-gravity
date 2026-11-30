@@ -12,8 +12,6 @@ and never shells out to ``docker image inspect`` itself.
 
 A test with none of the three is hermetic, and tests/hermetic.py fails
 it if it runs docker or systemctl or writes outside pytest's temp dirs.
-``@pytest.mark.no_image`` states "needs nothing" explicitly and is
-hermetic too.
 
 Locally a missing precondition is a skip carrying the exact build
 command; in CI (``SANITY_REQUIRE_IMAGES=1``) a missing official image
@@ -78,12 +76,6 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "mutates_host: changes host state (systemd units, sockets); runs "
         f"only with {_DISPOSABLE_ENV}=1",
-    )
-    config.addinivalue_line(
-        "markers",
-        "no_image: needs neither docker nor an image (hermetic); declared "
-        "explicitly so 'no precondition' is distinguishable from 'forgot "
-        "the precondition'",
     )
 
 

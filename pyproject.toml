@@ -25,7 +25,7 @@ test = [
 # next to the test extra via `pip install -e ".[lint]"` (see
 # test_packaging_contract.py). import-linter appears in both extras on
 # purpose: the hermetic job runs it as a first-class linter, while
-# tests/unit/test_architecture.py embeds it in the suite (no
+# tests/guards/test_architecture.py embeds it in the suite (no
 # skip-if-not-installed), so every environment that runs the unit suite
 # must be able to execute lint-imports.
 lint = [
@@ -61,11 +61,12 @@ only_mutate = [
     "sanity_gravity/core/registry.py",
     "sanity_gravity/plugins/manifest.py",
 ]
-# Never the integration suite: a docker-bound run turns minutes into an
+# The hermetic tests, chosen by marker rather than directory, wherever
+# they live. Never a docker-bound test: that turns minutes into an
 # overnight job and imports flakiness as "survived".
-pytest_add_cli_args_test_selection = ["tests/unit"]
+pytest_add_cli_args_test_selection = ["-m", "not requires_docker"]
 # mutmut copies source_paths, tests/ and pyproject.toml on its own;
-# everything else the unit suite reads from the repo root must tag
+# everything else the hermetic tests read from the repo root must tag
 # along, or the clean run fails on the missing file and no mutant is
 # checked: pytest.ini (suite config), plugins/ (manifests the registry
 # discovers), sandbox/ (layer Dockerfiles the planner stats), .github/
@@ -88,7 +89,7 @@ also_copy = [
 ]
 
 # Architecture contracts, executable via lint-imports (CI hermetic job) and
-# embedded in the unit suite (tests/unit/test_architecture.py). Config
+# embedded in the suite (tests/guards/test_architecture.py). Config
 # lives here rather than in a separate .importlinter INI: pyproject is
 # already the single config surface (ruff, mutmut), the packaging
 # contract tests parse it with tomllib, and import-linter reads

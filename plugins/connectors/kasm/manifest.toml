@@ -11,7 +11,7 @@ api_version = "1"
 # `remote-gui` - it is a descriptive label reserved for forward-compat.
 provides = ["remote-gui"]
 # Upstream ships one KasmVNC deb per distro codename, and the Dockerfile
-# pins a sum for exactly these; tests/unit/test_base_dimension.py holds
+# pins a sum for exactly these; tests/plugins/test_base_dimension.py holds
 # the two lists equal.
 requires = ["display", "ubuntu:noble|debian:bookworm"]
 

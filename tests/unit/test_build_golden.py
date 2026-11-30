@@ -20,7 +20,6 @@ the kernel downward.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
 import pytest
 
@@ -30,8 +29,8 @@ from sanity_gravity.core.registry import OFFICIAL_TAGS
 from sanity_gravity.core.reporter import Reporter
 from sanity_gravity.hooks.build import register_builtin_build_hooks
 from sanity_gravity.verbs.build import generate_intermediates
+from tests.support import REPO_ROOT as _REPO_ROOT
 
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 FIXTURE = _REPO_ROOT / "tests" / "fixtures" / "build_golden.txt"
 
 # Non-default bases are community tier, so OFFICIAL_TAGS never reaches

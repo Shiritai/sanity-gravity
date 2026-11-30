@@ -207,7 +207,7 @@ Run the pytest integration suite.
 
 ```bash
 ./sanity-cli test                           # Run all tests
-./sanity-cli test tests/test_cli_agents.py  # Run specific test file
+./sanity-cli test tests/images/test_core.py  # Run specific test file
 ```
 
 ---

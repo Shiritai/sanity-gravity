@@ -22,8 +22,8 @@ from pathlib import Path
 import pytest
 
 from sanity_gravity.compose.generators import generate_compose_for_tag
+from tests.support import REPO_ROOT as _REPO_ROOT
 
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 FIXTURE_DIR = _REPO_ROOT / "tests" / "fixtures" / "compose"
 
 GOLDEN_TAGS = ("ag-xfce-kasm", "cc-none-ssh", "ag-xfce-vnc")

@@ -34,8 +34,6 @@ import pytest
 
 from tests.support import REPO_ROOT
 
-pytestmark = pytest.mark.no_image
-
 _ROOTFS = REPO_ROOT / "plugins" / "agents" / "ag" / "rootfs"
 GRAVITY_CLI_PATH = _ROOTFS / "usr" / "local" / "bin" / "gravity-cli"
 #: Read, not written: the redirect points at a copy of the shipped file.

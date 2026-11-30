@@ -21,14 +21,12 @@ class TestCLI:
             return result
         return _run
 
-    @pytest.mark.no_image
     def test_cli_help(self, cli, tmp_path):
         res = cli("--help", home=tmp_path)
         assert res.returncode == 0
         assert "Antigravity Sandbox" in res.stdout
         assert "CLI" in res.stdout
 
-    @pytest.mark.no_image
     def test_cli_list(self, cli, tmp_path):
         res = cli("list", home=tmp_path)
         assert res.returncode == 0
