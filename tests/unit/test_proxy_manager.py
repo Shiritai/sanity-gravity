@@ -82,6 +82,24 @@ class TestSetupEscalation:
         assert "bus" in ei.value.stderr
 
 
+    def test_the_start_limit_is_cleared_before_the_restart(self, tmp_path,
+                                                           monkeypatch):
+        """systemd refuses a sixth start within 10 s; setup clears that
+        limit right before it restarts the unit."""
+        pm = _pm(tmp_path)
+        monkeypatch.setattr(pm_mod.shutil, "which",
+                            lambda name: "/usr/bin/socat")
+        pm.bridge_dir = str(tmp_path / "bridge")
+        pm.socket_path = str(tmp_path / "bridge" / "ssh.sock")
+        pm.get_socket_path = lambda: str(tmp_path)  # exists: no wait
+
+        with patch.object(pm_mod, "try_run",
+                          return_value=_completed(0)) as run:
+            pm.setup()
+        verbs = [c.args[0][2] for c in run.call_args_list]
+        assert verbs == ["daemon-reload", "enable", "reset-failed", "restart"]
+
+
 class TestProxySetupVerbFailure:
     def test_setup_failure_exits_nonzero_via_sanity_error(self):
         """The old verb printed 'Setup failed' and returned None ->

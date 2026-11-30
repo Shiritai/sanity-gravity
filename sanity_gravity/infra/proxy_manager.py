@@ -169,8 +169,12 @@ WantedBy=default.target
 
         # 3. Reload and Enable. These must succeed: a failure raises
         # CommandError (with systemctl's stderr) instead of vanishing
-        # into DEVNULL as the old check_call plumbing did.
+        # into DEVNULL as the old check_call plumbing did. reset-failed
+        # clears the unit's start limit (5 starts in 10 s by default):
+        # setup is an explicit request to start, and a few quick
+        # setup/remove cycles before it must not get it refused.
         for action in ("daemon-reload", None), ("enable", self.service_name), \
+                      ("reset-failed", self.service_name), \
                       ("restart", self.service_name):
             argv = ["systemctl", "--user", action[0]]
             if action[1]:
