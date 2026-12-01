@@ -3,8 +3,8 @@
 Runtime deps live in [project.dependencies]; tool deps live in extras
 ("test" for the suite, "lint" for ruff). CI must install through the
 package (-e ".[<extra>]") so a dependency added to pyproject.toml
-reaches CI without editing YAML. The workflow steps that run the
-integration suite are pinned here too: their environment is what makes
+reaches CI without editing YAML. The workflow steps that run
+./sanity-cli test are pinned here too: their environment is what makes
 the suite's skips and opt-ins mean what they say.
 """
 import tomllib
@@ -30,7 +30,7 @@ def test_pyproject_declares_test_extra():
     assert not any(dep.startswith("pytest-timeout") for dep in extra)
     # test_architecture.py shells out to lint-imports with no
     # skip-if-not-installed; dropping the dep here would turn that
-    # guard red everywhere the unit suite runs.
+    # guard red everywhere the hermetic tests run.
     assert any(dep.startswith("import-linter") for dep in extra)
 
 
@@ -91,7 +91,7 @@ def test_workflows_running_the_suite_require_images():
         step for step, env in _suite_steps() if env.get("SANITY_REQUIRE_IMAGES") != "1"
     ]
     assert not offenders, (
-        "steps run the integration suite without SANITY_REQUIRE_IMAGES=1: "
+        "steps run ./sanity-cli test without SANITY_REQUIRE_IMAGES=1: "
         + ", ".join(offenders)
     )
 
@@ -105,7 +105,7 @@ def test_workflows_running_the_suite_declare_a_disposable_host():
         step for step, env in _suite_steps() if env.get("SANITY_DISPOSABLE_HOST") != "1"
     ]
     assert not offenders, (
-        "steps run the integration suite without SANITY_DISPOSABLE_HOST=1: "
+        "steps run ./sanity-cli test without SANITY_DISPOSABLE_HOST=1: "
         + ", ".join(offenders)
     )
 

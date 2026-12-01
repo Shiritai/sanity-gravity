@@ -7,9 +7,9 @@ disables the unit and deletes its socket. So it is ``mutates_host`` and
 runs only with ``SANITY_DISPOSABLE_HOST=1``. It ends with ``setup()``
 so later tests that need the proxy still have it.
 
-The compose policy on top of the proxy state is checked hermetically in
-tests/unit/test_git_compose_proxy_policy.py; here it is checked once
-against the live proxy.
+The compose policy on top of the proxy state is checked hermetically
+in tests/kernel/compose/test_git_compose_proxy_policy.py; here it is
+checked once against the live proxy.
 """
 import io
 import os

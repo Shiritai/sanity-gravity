@@ -4,7 +4,7 @@ Strict policy: the container gets ``/tmp/ssh-agent.sock`` only when the
 proxy unit is enabled and its socket exists; otherwise no agent socket
 is mounted, and a non-interactive run never sets the proxy up on its
 own. The proxy state is faked here; the real systemd round trip is
-tests/integration/test_proxy_round_trip.py (``mutates_host``).
+tests/kernel/infra/test_proxy_round_trip.py (``mutates_host``).
 """
 from __future__ import annotations
 

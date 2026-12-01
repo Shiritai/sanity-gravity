@@ -250,7 +250,7 @@ sanity-gravity/
 │   ├── agents/                 #   ag (Antigravity), agy (Antigravity CLI), gc (Gemini CLI), cc (Claude Code), cx (OpenAI Codex), oc (OpenCode), ocd (OpenCode Desktop), dsh (DeepSeek Harness)
 │   └── connectors/             #   kasm (KasmVNC), vnc (TigerVNC), ssh
 ├── config/                     # Runtime-generated docker-compose files (git-ignored)
-├── tests/                      # Pytest integration suite
+├── tests/                      # Pytest suites: kernel, plugins, images, guards
 ├── workspace/                  # Default bind-mounted workspace
 └── .github/workflows/          # CI/CD pipelines
 ```

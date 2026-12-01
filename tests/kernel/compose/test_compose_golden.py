@@ -50,7 +50,7 @@ def test_generated_compose_yaml_is_golden(tag, tmp_path, monkeypatch):
 
     assert fixture.exists(), (
         "no golden fixture; generate one on KNOWN-GOOD code with "
-        "SANITY_UPDATE_GOLDEN=1 pytest tests/unit/test_compose_golden.py"
+        "SANITY_UPDATE_GOLDEN=1 pytest tests/kernel/compose/test_compose_golden.py"
     )
     assert text == fixture.read_text(encoding="utf-8"), (
         f"generated compose YAML changed for {tag!r}. If this is "

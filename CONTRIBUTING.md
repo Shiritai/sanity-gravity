@@ -52,7 +52,7 @@ A test's directory says which unit it verifies:
 | `tests/plugins/` | Contracts across plugins, such as every `display` plugin shipping a session launcher |
 | `tests/images/` | `sandbox/` and what every tag must do: boot, user mapping, the browser |
 | `tests/guards/` | The repo's own rules, read from source, workflows and docs, and the test machinery itself |
-| `tests/unit/`, `tests/integration/` | The `sanity_gravity/` package |
+| `tests/kernel/<layer>/` | The `sanity_gravity/` package, one directory per layer (`domain/`, `core/`, ..., `cli/`): a file sits in the layer of the module it verifies |
 
 A test says what it needs from the host with one of three markers:
 
@@ -99,7 +99,7 @@ need with one of the three markers. A test with no marker is hermetic, and
   matrix to work on one agent.
 - **In CI (`SANITY_REQUIRE_IMAGES=1`)**: a missing image is a **failure**, not
   a skip. This is deliberate: a broken build step must not silently turn the
-  integration suite green by skipping everything. CI sets `SANITY_TEST_TAGS`
+  image tests green by skipping everything. CI sets `SANITY_TEST_TAGS`
   to the tags it built, so no test asks for an image the job never promised.
 
 **Which tags an image test runs on.** An image test names no tag; writing

@@ -6,6 +6,12 @@ from pathlib import Path
 
 import pytest
 
+from sanity_gravity.domain.events import (
+    ActionFailed,
+    ActionFinished,
+    ActionStarted,
+    WouldExecute,
+)
 from sanity_gravity.domain.phase import Phase
 from sanity_gravity.effects.actions import (
     ActionFailedError,
@@ -15,12 +21,6 @@ from sanity_gravity.effects.actions import (
     WriteFile,
 )
 from sanity_gravity.effects.executor import Executor
-from sanity_gravity.events import (
-    ActionFailed,
-    ActionFinished,
-    ActionStarted,
-    WouldExecute,
-)
 
 # ---------------------------------------------------------------------------
 # Capturing fakes

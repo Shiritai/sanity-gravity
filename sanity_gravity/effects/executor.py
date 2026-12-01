@@ -17,6 +17,12 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import IO, Any
 
+from sanity_gravity.domain.events import (
+    ActionFailed,
+    ActionFinished,
+    ActionStarted,
+    WouldExecute,
+)
 from sanity_gravity.effects.actions import (
     Action,
     ActionFailedError,
@@ -24,12 +30,6 @@ from sanity_gravity.effects.actions import (
     ActionRuntime,
     RunSubprocess,
     SystemRuntime,
-)
-from sanity_gravity.events import (
-    ActionFailed,
-    ActionFinished,
-    ActionStarted,
-    WouldExecute,
 )
 
 _DRY_RUN_RESULT = ActionResult(exit_code=0, duration_ms=0)

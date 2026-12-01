@@ -206,7 +206,7 @@ Freeze a running container's state into a new Docker image.
 
 ### `test [target]`
 
-Run the pytest integration suite.
+Run the pytest suites (`tests/`).
 
 ```bash
 ./sanity-cli test                           # Run all tests

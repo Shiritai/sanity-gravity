@@ -4,7 +4,7 @@ Two tags in one project must declare and mount distinct ``sg_<tag>``
 volumes: the home volume is the container's whole persistent state, so
 a shared name would silently bleed one agent's dotfiles into another.
 The live two-container counterpart runs in
-``tests/integration/test_volume_isolation.py``.
+``test_volume_isolation_live.py``.
 """
 import os
 

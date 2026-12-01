@@ -38,13 +38,9 @@ _LAYERS = frozenset(p.parent.name for p in PKG_ROOT.glob("*/__init__.py"))
 
 
 def _is_test_area(directory: Path) -> bool:
-    """Whether a test module may live directly in ``directory``.
-
-    tests/unit and tests/integration are transitional: they hold the
-    kernel tests until those move into tests/kernel/<layer>/.
-    """
+    """Whether a test module may live directly in ``directory``."""
     match directory.relative_to(_TESTS_DIR).parts:
-        case ("guards" | "images" | "plugins" | "unit" | "integration",):
+        case ("guards" | "images" | "plugins",):
             return True
         case ("plugins", kind_dir, _slug):
             return kind_dir in KIND_DIRS.values()
@@ -53,7 +49,7 @@ def _is_test_area(directory: Path) -> bool:
     return False
 
 
-def test_no_test_files_outside_the_two_suites():
+def test_no_test_files_outside_the_four_areas():
     """``testpaths = tests`` collects the whole tree, so a test module
     parked anywhere joins every full run. The directory states which
     unit a test verifies; a module outside the known areas states
@@ -64,8 +60,7 @@ def test_no_test_files_outside_the_two_suites():
     ]
     assert not strays, (
         "test modules must live in tests/guards, tests/images, tests/plugins, "
-        "tests/plugins/<kind>/<slug> or tests/kernel/<layer> (or the "
-        f"transitional tests/unit and tests/integration): {strays}"
+        f"tests/plugins/<kind>/<slug> or tests/kernel/<layer>: {strays}"
     )
 
 

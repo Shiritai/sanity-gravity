@@ -28,7 +28,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import IO, Protocol
 
-from sanity_gravity.events import (
+from sanity_gravity.domain.events import (
     AccessInfo,
     ActionFailed,
     ActionFinished,

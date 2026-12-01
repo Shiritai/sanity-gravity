@@ -52,7 +52,7 @@ setup (discover the official tags via ./sanity-cli list --json;
 |:-------------|:-----------|
 | `plugins/<kind>/<slug>/`, `tests/plugins/<kind>/<slug>/` | The ones containing that plugin (none for a community or deprecated plugin) |
 | Docs (`docs/`, `assets/`, the READMEs, ...), `tests/guards/` | None |
-| A kernel test file (`tests/unit/`, `tests/integration/`) | The ones its image tests run on, read from collection (`tests/collect.py`) |
+| A kernel test file (`tests/kernel/`) | The ones its image tests run on, read from collection (`tests/collect.py`) |
 | Anything else | All of them |
 
 With no tag to build, `build-and-verify` is skipped and both verify checks report as skipped, which counts as passing; a changed kernel test that needs only the Docker daemon still runs it, building nothing.

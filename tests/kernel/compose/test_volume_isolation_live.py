@@ -1,7 +1,7 @@
-"""Live counterpart of the unit-level volume-isolation tests: two tags
+"""Live counterpart of the hermetic volume-isolation tests: two tags
 in one project write to their own homes and must never see each other's
 data. The compose-level declarations are pinned in
-``tests/unit/test_volume_isolation.py``; this boots the real thing.
+``test_volume_isolation.py``; this boots the real thing.
 """
 import getpass
 import os
