@@ -224,3 +224,5 @@ The following environment variables are passed into the container at runtime:
 | `HOST_PASSWORD` | `antigravity` | Password for SSH, VNC, and KasmVNC |
 
 These are automatically derived from your host system by `sanity-cli up`.
+
+<!-- tag selection check, not for merge -->
