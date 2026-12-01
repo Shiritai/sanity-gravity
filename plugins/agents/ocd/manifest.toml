@@ -1,3 +1,4 @@
+# tag selection check, not for merge
 [plugin]
 slug = "ocd"
 name = "opencode-desktop"
