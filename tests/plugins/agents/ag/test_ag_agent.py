@@ -457,3 +457,4 @@ def test_every_conf_entry_is_used_and_no_consumer_spells_one(ag_conf):
                         f"{path.name} spells {value} instead of ${name}"
                     )
 
+# tag selection check, not for merge
