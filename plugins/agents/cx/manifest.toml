@@ -10,3 +10,5 @@ requires = []
 
 [build]
 dockerfile = "Dockerfile"
+# The @openai/codex npm release the layer installs.
+version = "0.143.0"

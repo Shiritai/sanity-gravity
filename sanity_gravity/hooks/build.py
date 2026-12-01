@@ -50,8 +50,10 @@ def _bind(ref: LayerRef) -> LayerBinding:
     A layer's own plugin is the last slug it binds. The base manifest
     points the context at the shared ``sandbox/`` tree, whose ``COPY
     rootfs /`` stages the entrypoint, supervisor configs and browser
-    recipe, and carries the pinned upstream image the root layer builds
-    FROM.
+    recipe, and its [build].version is the pinned upstream image the
+    root layer builds FROM. Any other layer's version travels as the
+    VERSION build arg, ahead of its [build.args] sorted by name, so
+    reordering a manifest leaves every command unchanged.
     """
     kind, slug = _PLUGIN_KIND[ref.kind], ref.bound[-1]
     try:
@@ -60,10 +62,15 @@ def _bind(ref: LayerRef) -> LayerBinding:
         raise LayerError(
             f"No {kind} plugin '{slug}' for layer {Naming.layer(ref)}"
         ) from None
+    root = ref.kind is LayerKind.BASE
+    version: tuple[tuple[str, str], ...] = ()
+    if not root and manifest.version is not None:
+        version = (("VERSION", manifest.version),)
     return LayerBinding(
         dockerfile=str(manifest.dockerfile_path),
         context=str(manifest.context_path),
-        from_image=manifest.from_ref,
+        from_image=manifest.version if root else None,
+        build_args=version + tuple(sorted(manifest.build_args)),
     )
 
 
@@ -116,6 +123,8 @@ def build_layers(ctx) -> None:
             else b.from_image
         )
         cb.opt("--build-arg", f"BASE_IMAGE={parent_image}")
+        for name, value in b.build_args:
+            cb.opt("--build-arg", f"{name}={value}")
         cb.opt("-f", b.dockerfile).opt("-t", image).positional(b.context)
         ctx.actions.append(RunSubprocess(argv=cb.build()))
 

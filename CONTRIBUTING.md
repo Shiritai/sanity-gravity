@@ -148,11 +148,11 @@ Checklist for the common case:
 2. Write `manifest.toml` (`[plugin]`, `[capabilities]`, `[build]`, plus any of
    the optional `[ports.*]` / `[compose]` / `[environment]` / `[announce]` /
    `[ide]` sections).
-3. Write `Dockerfile`. It receives `--build-arg BASE_IMAGE=<parent layer>` from the planner; a root kind (a base) gets its `BASE_IMAGE` from its own manifest's `[build].from` instead. Pin any upstream package by digest or version.
+3. Write `Dockerfile`. It receives `--build-arg BASE_IMAGE=<parent layer>` from the planner; a root kind (a base) gets its `BASE_IMAGE` from its own manifest's `[build].version` instead. Pin any upstream package by digest or version, and write every pin in the manifest only: the upstream version the slug names as `[build].version` (passed as `VERSION`), any other version, build id or checksum in `[build.args]` (passed under its own name). The Dockerfile declares each with an `ARG` that has no default and reads it. `tests/plugins/test_pins.py` fails on a pin-shaped literal (40+ hex digits, an `x.y.z` version, a 12+ digit number) anywhere in the Dockerfile or the build context, comments aside, and on an `ARG` the manifest does not pass.
 4. Start at `tier = "community"` (see "Support tiers").
 5. Verify: `./sanity-cli build <your tag>` then `./sanity-cli up -v <your tag>`.
 6. Add image tests under `tests/plugins/<kind>/<slug>/` that take the `image` fixture; they run on every tag with your plugin.
-7. Update `docs/tags.md` (the dimension tables) and the README tag table.
+7. Update `docs/tags.md` (the dimension tables) and the README tag table. An agent or connector row's Version cell is the manifest's `[build].version`, or `unpinned` without one; `tests/guards/test_tags_doc.py` holds the cells equal to the manifests, so name no version in the row's prose.
 
 ## Adding a dimension
 
@@ -174,7 +174,7 @@ skipping it has produced a real defect before.
    `tests/guards/test_naming_guard.py`, and `layer`/`parse_layer` must stay
    mutually inverse (a Hypothesis round-trip property asserts exactly that).
 3. **Compatibility is data.** Express any cross-dimension constraint as `provides` / `requires` capability strings in the manifests. The solver is a pure set operation over the union of a tag's plugins (`sanity_gravity/domain/capability.py`) - it never learns member names. A requirement may list alternatives, `"ubuntu:noble|debian:bookworm"`, met when any one of them is provided (Debian's `Depends: a | b`). If you find yourself adding an `if` to the kernel to express "X only works on Y", you are writing a capability by hand: name it, declare it, delete the `if`.
-4. **Member differences go in the manifest.** Two plugins of the same kind that differ only by a pinned upstream ref must share one Dockerfile and differ by one manifest field (`[build].from`, digest-pinned, root kinds only - every non-root layer gets its parent from the build plan). Two near-identical Dockerfiles is the symptom of a missing manifest field - add the field instead. `plugins/base-images/` is the live example: `ubuntu` and `debian` share `sandbox/Dockerfile.base` and differ only by `[build].from`.
+4. **Member differences go in the manifest.** Two plugins of the same kind that differ only by a pinned upstream ref must share one Dockerfile and differ by one manifest field (`[build].version`, digest-pinned, root kinds only - every non-root layer gets its parent from the build plan). Two near-identical Dockerfiles is the symptom of a missing manifest field - add the field instead. `plugins/base-images/` is the live example: `ubuntu` and `debian` share `sandbox/Dockerfile.base` and differ only by `[build].version`.
 5. **State the default twice, and pin the two together.** If the dimension is elidable from the tag string, its default is stated twice on purpose: as manifest data (`[plugin].default = true` on that member, official tier only) and as a grammar constant (`DEFAULT_BASE` in `sanity_gravity/domain/tags.py`), because `Tag.parse` and `str(tag)` must stay inverse without a registry lookup. The registry refuses to load a tree where the two differ: the flag on any other member, on no member, or on a kind that is never elided.
 6. **Smoke test the new axis.** At least one image test per new dimension
    member, in its `tests/plugins/<kind>/<slug>/`. Official-tier tags no image

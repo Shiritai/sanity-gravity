@@ -14,4 +14,5 @@ provides = ["debian:bookworm"]
 # pinned upstream image alone.
 dockerfile = "../../../sandbox/Dockerfile.base"
 context = "../../../sandbox"
-from = "debian:12-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc"
+# The FROM of sandbox/Dockerfile.base, digest-pinned.
+version = "debian:12-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc"

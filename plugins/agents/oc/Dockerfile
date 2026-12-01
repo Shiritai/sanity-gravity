@@ -26,14 +26,15 @@ FROM ${BASE_IMAGE}
 # home of the user created at boot. Auth still lands in the user's own
 # ~/.local/share/opencode.
 #
-# The version is pinned: without --version the installer resolves "latest"
-# through an anonymous api.github.com call, which fails under the rate limit
-# shared by CI runners. Bump it to upgrade, like OPENCODE_DESKTOP_VERSION in
-# the ocd plugin.
+# The version is pinned in the manifest's [build].version: without --version
+# the installer resolves "latest" through an anonymous api.github.com call,
+# which fails under the rate limit shared by CI runners. An empty --version
+# would do the same, so a build without the arg stops here.
 ENV OPENCODE_DISABLE_AUTOUPDATE=true
-ARG OPENCODE_VERSION=1.19.0
-RUN curl -fsSL https://opencode.ai/install | \
-        bash -s -- --version "${OPENCODE_VERSION}" --no-modify-path && \
+ARG VERSION
+RUN : "${VERSION:?pass VERSION from the manifest}" && \
+    curl -fsSL https://opencode.ai/install | \
+        bash -s -- --version "${VERSION}" --no-modify-path && \
     test -f /root/.opencode/bin/opencode && \
     cp /root/.opencode/bin/opencode /usr/local/bin/opencode && \
     chmod 755 /usr/local/bin/opencode && \

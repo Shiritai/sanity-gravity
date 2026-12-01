@@ -12,3 +12,11 @@ requires = ["display", "ubuntu:noble|debian:bookworm"]
 
 [build]
 dockerfile = "Dockerfile"
+# The opencode-desktop GitHub release. Bump it together with both sums: each
+# is the sha256 of that release's .deb for one architecture, checked only
+# when that architecture builds.
+version = "1.18.31"
+
+[build.args]
+OPENCODE_DESKTOP_SHA256_AMD64 = "6606cd71bef7ded32ff936029d3fda68ce2148cec69bb6f1b0a3c62ff642f240"
+OPENCODE_DESKTOP_SHA256_ARM64 = "4433503efeb792c4a807979cbebe9dd300f32df941c85d203644c706201745df"

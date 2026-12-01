@@ -12,3 +12,8 @@ requires = []
 
 [build]
 dockerfile = "Dockerfile"
+# No [build].version: the layer installs whatever gemini-cli npm serves.
+
+[build.args]
+# The picomatch release patched over npm's bundled copy (CVE-2026-33671).
+PICOMATCH_VERSION = "4.0.4"

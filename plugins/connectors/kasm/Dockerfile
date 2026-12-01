@@ -4,18 +4,22 @@ FROM ${BASE_IMAGE}
 
 # Upstream's debs are not interchangeable across distro codenames; a pair
 # with no pinned sum must stop the build rather than install the wrong one.
-ENV KASM_VERSION=1.5.2
+ARG VERSION
+ARG KASM_SHA256_UBUNTU_NOBLE_AMD64
+ARG KASM_SHA256_UBUNTU_NOBLE_ARM64
+ARG KASM_SHA256_DEBIAN_BOOKWORM_AMD64
+ARG KASM_SHA256_DEBIAN_BOOKWORM_ARM64
 RUN arch=$(dpkg --print-architecture); \
     os=$(. /etc/os-release && echo "${ID}:${VERSION_CODENAME}"); \
     case "${os}/${arch}" in \
-        ubuntu:noble/amd64)    sha256=89a5d1fbe9e032b122202be158a2b25f15c97e0a5b8dcf92a5e6835c7b7b2acd ;; \
-        ubuntu:noble/arm64)    sha256=4d680f3d1eb77fb155ae67af7f9fa25d7fbd38a7f69ae146784c7f738e2eed1a ;; \
-        debian:bookworm/amd64) sha256=5f4bfda43e89178782eac37ae463b1d95d16ac5e45da8b7989ec75404e764993 ;; \
-        debian:bookworm/arm64) sha256=b847429cbcf95736fdd5c3be682eea38cae4d689f012eec9c2d5f221b175d1c2 ;; \
+        ubuntu:noble/amd64)    sha256="${KASM_SHA256_UBUNTU_NOBLE_AMD64}" ;; \
+        ubuntu:noble/arm64)    sha256="${KASM_SHA256_UBUNTU_NOBLE_ARM64}" ;; \
+        debian:bookworm/amd64) sha256="${KASM_SHA256_DEBIAN_BOOKWORM_AMD64}" ;; \
+        debian:bookworm/arm64) sha256="${KASM_SHA256_DEBIAN_BOOKWORM_ARM64}" ;; \
         *) echo "no pinned KasmVNC deb for '${os}/${arch}'" >&2; exit 1 ;; \
     esac; \
-    deb="kasmvncserver_${os%%:*}_${os#*:}_${KASM_VERSION}_${arch}.deb" && \
-    curl -L -O "https://github.com/kasmtech/KasmVNC/releases/download/v${KASM_VERSION}/${deb}" && \
+    deb="kasmvncserver_${os%%:*}_${os#*:}_${VERSION}_${arch}.deb" && \
+    curl -L -O "https://github.com/kasmtech/KasmVNC/releases/download/v${VERSION}/${deb}" && \
     echo "${sha256}  ${deb}" | sha256sum -c - && \
     apt-get update && apt-get install -y "./${deb}" ssl-cert && \
     rm "${deb}" && \

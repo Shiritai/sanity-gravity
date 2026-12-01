@@ -10,3 +10,5 @@ requires = []
 
 [build]
 dockerfile = "Dockerfile"
+# The opencode release the installer fetches.
+version = "1.19.0"

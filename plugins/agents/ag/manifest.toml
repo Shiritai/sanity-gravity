@@ -12,6 +12,31 @@ requires = ["display", "ubuntu:noble|debian:bookworm"]
 
 [build]
 dockerfile = "Dockerfile"
+# The standalone Antigravity IDE release, an official tarball. Bump it
+# together with ANTIGRAVITY_IDE_BUILD and both ANTIGRAVITY_IDE_SHA256_*:
+# the version alone does not name a build, and both values come from
+# Google, so the sums are a cross-check against upstream rather than
+# against ourselves:
+#   build id  <updater API>/releases              -> .execution_id
+#   sha256    <updater API>/api/update/<linux-x64|linux-arm64>/stable/latest
+#                                                 -> .sha256hash
+# where <updater API> is AG_UPDATER_API in
+# rootfs/usr/local/etc/antigravity.conf.
+version = "2.8.0"
+
+[build.args]
+ANTIGRAVITY_IDE_BUILD = "6733682917113856"
+ANTIGRAVITY_IDE_SHA256_AMD64 = "7baa36baab285cb46101af958b8f7be6305458db9a44d8b3d0938d61f38597d7"
+ANTIGRAVITY_IDE_SHA256_ARM64 = "d8f85ce40306587a80a7478af4de85cb10b83cf26dd9179b902afa9933fcf9f2"
+# agy, the CLI the IDE runs as its Agent Manager backend. Bump it with the
+# IDE, from the manifest the IDE itself reads:
+#   <agy updater>/manifests/<linux_amd64|linux_arm64>.json
+#                       -> .version, the build id in .url, .sha512
+# where <agy updater> is AGY_UPDATER_API in antigravity.conf.
+AGY_VERSION = "1.5.13"
+AGY_BUILD = "5999302598852608"
+AGY_SHA512_AMD64 = "014b37387703acab1f47cd532c8bb60167a6a3537b0f9891de03f1b1ffa9614307bc83c4b2f7551273b0877d722716b0cd9e26782f6b2a50705db4f05e18c68f"
+AGY_SHA512_ARM64 = "dccea2eb455099f5175f0c87cc47b38fcefe4cb0cb44dea3927469bb4bbf68ac3c0b30fc04affb24c17e90959386a93c3785e8e4b8b1a3338ca4e4d57b80057b"
 
 [ide]
 # Container-side maintenance contract consumed by the `ide` verb.

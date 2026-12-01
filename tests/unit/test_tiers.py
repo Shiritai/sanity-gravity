@@ -61,7 +61,7 @@ def _write_base(plugins: Path, slug: str, tier: str = "official") -> None:
         f'[plugin]\nslug = "{slug}"\nname = "{slug}"\nkind = "base-image"\n'
         f'api_version = "1"\ntier = "{tier}"\n{default}'
         f'[build]\ndockerfile = "Dockerfile"\n'
-        f'from = "{slug}:1@sha256:{"0" * 64}"\n'
+        f'version = "{slug}:1@sha256:{"0" * 64}"\n'
     )
     (slug_dir / "Dockerfile").write_text("FROM scratch\n")
 
@@ -224,6 +224,54 @@ class TestCliEnumeration:
         assert "{agent}-{desktop}-{connector}[-{base}]" in out
         for m in status_mod.get_registry().base_images.values():
             assert m.name in out
+
+    def test_display_version_shows_a_base_ref_up_to_its_digest(self, tiered_registry):
+        base = tiered_registry.base_images[DEFAULT_BASE]
+        assert base.version == f"{DEFAULT_BASE}:1@sha256:{'0' * 64}"
+        assert base.display_version == f"{DEFAULT_BASE}:1"
+
+    def test_display_version_is_the_version_or_none(self, tiered_registry):
+        from dataclasses import replace
+
+        aa = tiered_registry.agents["aa"]
+        assert aa.display_version is None
+        assert replace(aa, version="1.2.3").display_version == "1.2.3"
+
+    def test_list_human_output_shows_each_version(self, capsys):
+        """The upstream version follows the name, read from the
+        manifest; a plugin that pins none says so instead of showing
+        nothing."""
+        import re
+
+        from sanity_gravity.verbs import status as status_mod
+
+        status_mod.list_variants(argparse.Namespace(json_output=False))
+        out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
+        reg = status_mod.get_registry()
+        ag, ubuntu = reg.agents["ag"], reg.base_images["ubuntu"]
+        assert f"    ag = antigravity {ag.version} (requires GUI)\n" in out
+        assert f"    ubuntu = Ubuntu 24.04 {ubuntu.display_version} (default)\n" in out
+        for m in (*reg.agents.values(), *reg.connectors.values(),
+                  *reg.base_images.values()):
+            shown = m.display_version or "(unpinned)"
+            assert f"    {m.slug} = {m.name} {shown}" in out
+
+    def test_plugins_list_shows_the_version_field(self, capsys):
+        """``version=<value>`` exactly as the manifest writes it, a
+        base's digest included; nothing for a plugin that pins none."""
+        import re
+
+        from sanity_gravity.verbs import status as status_mod
+
+        status_mod.plugins_list(argparse.Namespace())
+        out = re.sub(r"\x1b\[[0-9;]*m", "", capsys.readouterr().out)
+        lines = {line.split(" = ")[0].strip(): line for line in out.splitlines()
+                 if " = " in line}
+        for m in status_mod.get_registry().all_manifests():
+            if m.version:
+                assert f"  version={m.version} " in lines[m.slug]
+            else:
+                assert "version=" not in lines[m.slug]
 
 
 # ---------------------------------------------------------------------------

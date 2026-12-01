@@ -75,11 +75,18 @@ The CLI chains them via `--build-arg`:
 
 ```bash
 docker build --build-arg BASE_IMAGE=sanity-gravity:_ubuntu-xfce-ag \
+  --build-arg VERSION=1.5.2 \
+  --build-arg KASM_SHA256_DEBIAN_BOOKWORM_AMD64=5f4bfda4… \
+  --build-arg KASM_SHA256_DEBIAN_BOOKWORM_ARM64=b847429c… \
+  --build-arg KASM_SHA256_UBUNTU_NOBLE_AMD64=89a5d1fb… \
+  --build-arg KASM_SHA256_UBUNTU_NOBLE_ARM64=4d680f3d… \
   -f plugins/connectors/kasm/Dockerfile \
   -t sanity-gravity:ag-xfce-kasm plugins/connectors/kasm
 ```
 
-The root layer's `BASE_IMAGE` is the digest-pinned upstream image in its base plugin's `[build].from` (e.g. `ubuntu:24.04@sha256:…`); every other layer gets its parent layer's image. `sandbox/Dockerfile.base` has no default for it, so a build without `--build-arg` fails instead of picking a distro.
+The root layer's `BASE_IMAGE` is the digest-pinned upstream image in its base plugin's `[build].version` (e.g. `ubuntu:24.04@sha256:…`); every other layer gets its parent layer's image. `sandbox/Dockerfile.base` has no default for it, so a build without `--build-arg` fails instead of picking a distro.
+
+Every other pin a layer needs (an upstream version, a build id, a checksum) also lives in its plugin's manifest and reaches its Dockerfile as a `--build-arg`, after `BASE_IMAGE`: the `[build].version` of a non-base plugin as `VERSION`, then each `[build.args]` entry by name in sorted order. The Dockerfile declares each one as an `ARG` without a default, so bumping a pin edits only the manifest.
 
 A base plugin's manifest points its build context at the shared `sandbox/` tree (so the Dockerfile can `COPY rootfs /`); the other plugin layers each use **their own directory** as the context, keeping the build hash deterministic and limiting each layer's visibility to its own files.
 
@@ -149,9 +156,9 @@ sandbox/
 plugins/                        # Manifest-driven extension point (PR #6)
 ├── base-images/
 │   ├── ubuntu/                 # Layer 1: Ubuntu 24.04 (default)
-│   │   └── manifest.toml       #   [build].from = pinned ubuntu:24.04, provides=[ubuntu:noble]
+│   │   └── manifest.toml       #   [build].version = pinned ubuntu:24.04, provides=[ubuntu:noble]
 │   └── debian/                 # Layer 1: Debian 12 (bookworm)
-│       └── manifest.toml       #   [build].from = pinned debian:12-slim, provides=[debian:bookworm], tier=community
+│       └── manifest.toml       #   [build].version = pinned debian:12-slim, provides=[debian:bookworm], tier=community
 ├── desktops/
 │   ├── xfce/                   # Layer 2: XFCE4 desktop
 │   │   ├── manifest.toml       #   provides=[display]

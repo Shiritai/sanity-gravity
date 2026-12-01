@@ -1,5 +1,5 @@
 # The upstream image is pinned per base plugin in
-# plugins/base-images/<slug>/manifest.toml ([build].from); the planner
+# plugins/base-images/<slug>/manifest.toml ([build].version); the planner
 # always passes it through the same --build-arg BASE_IMAGE every other
 # layer uses, so there is deliberately no default here - a bare
 # `docker build` without --build-arg must fail loudly rather than

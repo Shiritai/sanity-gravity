@@ -220,7 +220,7 @@ def _base_manifest(slug: str, default: bool = False) -> str:
     ]
     if default:
         lines.append("default = true")
-    lines += ["[build]", 'dockerfile = "Dockerfile"', f'from = "{_PIN}"']
+    lines += ["[build]", 'dockerfile = "Dockerfile"', f'version = "{_PIN}"']
     return "\n".join(lines) + "\n"
 
 

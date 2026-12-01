@@ -41,14 +41,26 @@ Schema (TOML)::
                                 # traverse upward into a shared sibling dir
                                 # (e.g. "../_shared/os-base.Dockerfile") but
                                 # must stay inside the repo checkout.
-    from = "debian:12-slim@sha256:..."
-                                # required for kind = "base-image", rejected on
-                                # every other kind: the digest-pinned upstream
-                                # ref of a build-graph ROOT layer. Non-root
-                                # kinds get their parent from the build plan.
+    version = "1.5.2"           # the upstream version the slug names. On
+                                # kind = "base-image" required: the
+                                # digest-pinned image ref
+                                # ("debian:12-slim@sha256:...") the root layer
+                                # builds FROM, passed as BASE_IMAGE. On every
+                                # other kind optional: an opaque non-empty
+                                # string without whitespace, passed as
+                                # --build-arg VERSION. Omit it when the plugin
+                                # pins no upstream version.
     context = "."               # optional, default ".". Docker build context,
                                 # relative to the manifest dir; must stay
                                 # inside the repo checkout.
+
+    [build.args]                                        # optional, any kind
+    KASM_SHA256_UBUNTU_NOBLE_AMD64 = "..."
+                                # every other pin (build id, checksum, a
+                                # patched dependency's version), each passed
+                                # as --build-arg NAME=value. Names match
+                                # ^[A-Z][A-Z0-9_]*$ and are not BASE_IMAGE or
+                                # VERSION; values are strings.
 
     # optional, any kind
     [ports.<label>]
@@ -150,7 +162,19 @@ _SLUG_RE = re.compile(r"^[a-z][a-z0-9]*$")
 
 # Pinned means a tag plus a full sha256 digest; docker validates the
 # name itself.
-_FROM_REF_RE = re.compile(r"[^\s@]+:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}@sha256:[0-9a-f]{64}")
+_IMAGE_REF_RE = re.compile(r"[^\s@]+:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}@sha256:[0-9a-f]{64}")
+
+# The planner derives these build args itself, so [build.args] may not
+# set them.
+_PLANNER_ARGS = frozenset({"BASE_IMAGE", "VERSION"})
+
+# The characters pip expands in ${NAME}, so one name works in a
+# Dockerfile and in a requirements file alike.
+_ARG_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
+
+# A misspelt key (say [build.arg]) would otherwise drop the pins under it
+# without a word.
+_BUILD_KEYS = frozenset({"dockerfile", "context", "version", "args"})
 
 # Sections only generators and hooks consume, and those merge the
 # agent, desktop and connector of a tag - never the base.
@@ -245,7 +269,8 @@ class PluginManifest:
     provides: tuple[str, ...]
     requires: tuple[str, ...]
     dockerfile: str
-    from_ref: str | None = None      # [build].from  ("from" is a Python keyword)
+    version: str | None = None       # [build].version
+    build_args: tuple[tuple[str, str], ...] = ()  # [build.args], manifest order
     context: str = "."               # [build].context
     is_default: bool = False         # [plugin].default
     tier: str = "official"
@@ -255,6 +280,18 @@ class PluginManifest:
     announce: AnnounceSpec | None = None
     ide: IdeSpec | None = None
     source_path: Path | None = None
+
+    @property
+    def display_version(self) -> str | None:
+        """The version a listing shows, None when nothing is pinned.
+
+        A root kind's version is a digest-pinned image ref; the part
+        before ``@`` (``ubuntu:24.04``) is what a reader recognises, the
+        digest is not.
+        """
+        if self.version is not None and self.kind in _ROOT_KINDS:
+            return self.version.split("@", 1)[0]
+        return self.version
 
     @property
     def dir(self) -> Path:
@@ -448,12 +485,60 @@ def _rel_inside(value: Any, where: str, anchor: Path, root: Path) -> str:
     return s
 
 
+def _parse_version(value: Any, where: str, kind: str) -> str:
+    """A root kind's version is the image it builds FROM; any other
+    kind's is opaque to the loader, which only refuses what cannot be a
+    version at all."""
+    version = _str(value, where)
+    if kind in _ROOT_KINDS:
+        if not _IMAGE_REF_RE.fullmatch(version):
+            # A floating tag makes the matrix irreproducible across a rebuild.
+            raise ManifestError(
+                f"{where}: '{version}' must be digest-pinned "
+                f"(name:tag@sha256:<64 hex digits>)"
+            )
+    elif not version or any(c.isspace() for c in version):
+        raise ManifestError(
+            f"{where}: '{version}' must be non-empty and contain no whitespace"
+        )
+    return version
+
+
+def _parse_build_args(table: Any, where: str) -> tuple[tuple[str, str], ...]:
+    if not isinstance(table, dict):
+        raise ManifestError(f"{where}: expected table")
+    out: list[tuple[str, str]] = []
+    for name, value in table.items():
+        if not _ARG_NAME_RE.fullmatch(name):
+            raise ManifestError(
+                f"{where}: '{name}' must match {_ARG_NAME_RE.pattern}"
+            )
+        if name in _PLANNER_ARGS:
+            raise ManifestError(
+                f"{where}: '{name}' is set by the planner (BASE_IMAGE from the "
+                f"parent layer, VERSION from [build].version)"
+            )
+        out.append((name, _str(value, f"{where}.{name}")))
+    return tuple(out)
+
+
 def _parse_build(
     table: Any, where: str, kind: str, anchor: Path, root: Path
-) -> tuple[str, str | None, str]:
-    """Parse [build]: dockerfile (required), from (root kinds), context."""
+) -> tuple[str, str | None, tuple[tuple[str, str], ...], str]:
+    """Parse [build]: dockerfile (required), version (required on root
+    kinds), args, context."""
     if not isinstance(table, dict):
         raise ManifestError(f"{where} must be a table")
+    if "from" in table:
+        raise ManifestError(
+            f"{where}.from: not a [build] key; a base-image states its "
+            f"digest-pinned upstream image in [build].version"
+        )
+    unknown = sorted(table.keys() - _BUILD_KEYS)
+    if unknown:
+        raise ManifestError(
+            f"{where}: unknown keys {unknown}; expected some of {sorted(_BUILD_KEYS)}"
+        )
 
     dockerfile = _rel_inside(
         _require(table, "dockerfile", where), f"{where}.dockerfile", anchor, root
@@ -466,27 +551,17 @@ def _parse_build(
     if "context" in table:
         context = _rel_inside(table["context"], f"{where}.context", anchor, root)
 
-    from_ref = None
-    if "from" in table:
-        from_ref = _str(table["from"], f"{where}.from")
-        if kind not in _ROOT_KINDS:
-            raise ManifestError(
-                f"{where}.from: only {sorted(_ROOT_KINDS)} plugins may pin an upstream "
-                f"image; a '{kind}' layer's parent is decided by the build plan"
-            )
-        if not _FROM_REF_RE.fullmatch(from_ref):
-            # A floating tag makes the matrix irreproducible across a rebuild.
-            raise ManifestError(
-                f"{where}.from: '{from_ref}' must be digest-pinned "
-                f"(name:tag@sha256:<64 hex digits>)"
-            )
+    version = None
+    if "version" in table:
+        version = _parse_version(table["version"], f"{where}.version", kind)
     elif kind in _ROOT_KINDS:
         raise ManifestError(
-            f"{where}: [build].from is required for kind '{kind}' - the upstream "
+            f"{where}: [build].version is required for kind '{kind}' - the upstream "
             f"image is this plugin's defining difference and belongs in data, "
             f"not in an ARG default inside the Dockerfile"
         )
-    return dockerfile, from_ref, context
+    build_args = _parse_build_args(table.get("args", {}), f"{where}.args")
+    return dockerfile, version, build_args, context
 
 
 def load_manifest(
@@ -602,7 +677,7 @@ def load_manifest(
     # top-level dir, and either way a build must not read outside it.
     anchor = p.resolve().parent
     root = Path(repo_root).resolve() if repo_root is not None else anchor
-    dockerfile, from_ref, context = _parse_build(
+    dockerfile, version, build_args, context = _parse_build(
         _require(data, "build", str(p)), f"{p}:[build]", kind, anchor, root
     )
 
@@ -633,7 +708,8 @@ def load_manifest(
         provides=provides,
         requires=requires,
         dockerfile=dockerfile,
-        from_ref=from_ref,
+        version=version,
+        build_args=build_args,
         context=context,
         is_default=is_default,
         ports=ports,
