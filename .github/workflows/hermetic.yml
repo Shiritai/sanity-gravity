@@ -43,6 +43,7 @@ jobs:
       - name: Hermetic tests
         env:
           HOME: ${{ runner.temp }}/home
+          SANITY_TEST_TIERS: official
         run: |
           mkdir "$HOME"
           python -m pytest -m "not requires_docker"

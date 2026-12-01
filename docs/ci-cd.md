@@ -33,25 +33,34 @@ No workflow that produces a required check filters its trigger by path: a workfl
 
 Triggers on every pull request and every push to `main`, docs-only ones included (the tests read `docs/`, `CONTRIBUTING.md`, and the READMEs).
 
-The `hermetic` job runs `ruff check .`, `lint-imports`, and `pytest -m "not requires_docker"` with `HOME` pointed at an empty temp directory, then fails if the tests left anything in that `HOME` or in the checkout beyond the tool caches, `__pycache__/`, and `sanity_gravity.egg-info/`.
+The `hermetic` job runs `ruff check .`, `lint-imports`, and `pytest -m "not requires_docker"` with `HOME` pointed at an empty temp directory, with `SANITY_TEST_TIERS=official` like every CI test step, then fails if the tests left anything in that `HOME` or in the checkout beyond the tool caches, `__pycache__/`, and `sanity_gravity.egg-info/`.
 
 ## PR Pipeline (`ci-pr.yml`)
 
 Triggers on pull requests to `main`, `feat/*`, `fix/*`.
 
 ```
-setup (discover valid tags via ./sanity-cli list --json;
-       decide needs_images from the PR's changed paths)
+setup (discover the official tags via ./sanity-cli list --json;
+       pick the ones the PR's changed paths reach)
   ├── verify-x64   (_build-and-verify.yml, amd64)
   └── verify-arm64  (_build-and-verify.yml, arm64)
 ```
 
-`needs_images` is false only when every changed path is docs-only (`sanity_gravity/core/changes.py`); then `build-and-verify` is skipped and both verify checks report as skipped, which counts as passing.
+`sanity_gravity/core/changes.py` maps each changed path to the official tags it reaches, and the PR builds the union on both arches:
+
+| Changed path | Tags built |
+|:-------------|:-----------|
+| `plugins/<kind>/<slug>/`, `tests/plugins/<kind>/<slug>/` | The ones containing that plugin (none for a community or deprecated plugin) |
+| Docs (`docs/`, `assets/`, the READMEs, ...), `tests/guards/` | None |
+| A kernel test file (`tests/unit/`, `tests/integration/`) | The ones its image tests run on, read from collection (`tests/collect.py`) |
+| Anything else | All of them |
+
+With no tag to build, `build-and-verify` is skipped and both verify checks report as skipped, which counts as passing; a changed kernel test that needs only the Docker daemon still runs it, building nothing.
 
 Each `_build-and-verify.yml` run:
-1. Builds all images locally on a single runner
-2. Runs `pytest` integration tests (`SANITY_DISPOSABLE_HOST=1`: the runner is a fresh VM, so host-changing tests run)
-3. Runs Trivy security scans on all images
+1. Builds the given tags locally on a single runner
+2. Runs `pytest` integration tests (`SANITY_DISPOSABLE_HOST=1`: the runner is a fresh VM, so host-changing tests run; `SANITY_TEST_TAGS` names the tags just built, so every image test runs on each of them that fits it)
+3. Runs Trivy security scans on the built images
 
 **No images are pushed.** The single-runner approach avoids needing to push intermediate images across jobs.
 

@@ -8,11 +8,11 @@ on:
         required: true
         type: string
       tags:
-        description: "JSON array of final image tags"
+        description: "JSON array of the final image tags to build, test and scan; may be empty"
         required: true
         type: string
-      needs_images:
-        description: "false skips the job, for a change no image reads (docs-only)"
+      verify:
+        description: "false skips the job, for a change that needs no image and no daemon test"
         required: true
         type: boolean
 
@@ -25,7 +25,7 @@ jobs:
   # reports Success under its name, while a skipped caller never expands
   # this workflow, so the check would stay Pending.
   build-and-verify:
-    if: inputs.needs_images
+    if: inputs.verify
     runs-on: ${{ inputs.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     # Stops a hung run well before GitHub's 360-minute default. It is not
     # a time budget: a run that grows slower needs no change here.
@@ -34,8 +34,12 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v6
 
-      - name: Build all images
-        run: chmod +x ./sanity-cli && ./sanity-cli build all
+      # An empty list builds nothing: `build` without a tag means all.
+      - name: Build the images
+        run: |
+          chmod +x ./sanity-cli
+          tags=$(jq -r 'join(" ")' <<< '${{ inputs.tags }}')
+          if [ -n "$tags" ]; then ./sanity-cli build $tags; fi
 
       - name: Setup Python
         uses: actions/setup-python@v6
@@ -49,14 +53,16 @@ jobs:
 
       - name: Run integration tests
         env:
-          SANITY_REQUIRE_IMAGES: "1" # a skipped image test here means `build all` produced nothing
+          SANITY_REQUIRE_IMAGES: "1" # a skipped image test here means the build step produced nothing
           SANITY_DISPOSABLE_HOST: "1" # a GitHub-hosted runner is a fresh VM per job
+          SANITY_TEST_TAGS: ${{ join(fromJSON(inputs.tags), ' ') }} # the tags built above
+          SANITY_TEST_TIERS: official
         run: ./sanity-cli test
 
       - name: Install Trivy CLI
         run: curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
 
-      - name: Security scan all images
+      - name: Security scan the built images
         run: |
           FAILED=0
           for tag in $(echo '${{ inputs.tags }}' | jq -r '.[]'); do

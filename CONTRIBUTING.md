@@ -57,9 +57,9 @@ A test's directory says which unit it verifies:
 A test says what it needs from the host with one of three markers:
 
 ```python
-@pytest.mark.requires_image("cx-none-ssh")   # needs a built image (implies docker)
-@pytest.mark.requires_docker                 # needs the Docker daemon only
-@pytest.mark.mutates_host                    # changes host state
+requires_image("<tag>")           # a built image (implies docker); set by the conftest
+@pytest.mark.requires_docker      # needs the Docker daemon only
+@pytest.mark.mutates_host         # changes host state
 ```
 
 `requires_image` adds `requires_docker` when tests are collected, so
@@ -94,14 +94,32 @@ need with one of the three markers. A test with no marker is hermetic, and
 `requires_image` marker semantics:
 
 - **Locally (default)**: if `sanity-gravity:cx-none-ssh` is not present, the
-  test is **skipped** with an actionable reason -
+  test is **skipped** on that tag with an actionable reason -
   `run ./sanity-cli build cx-none-ssh`. You never have to build the whole
   matrix to work on one agent.
-- **In CI (`SANITY_REQUIRE_IMAGES=1`)**: a missing **official-tier** image is a
-  **failure**, not a skip. This is deliberate: a broken build step must not
-  silently turn the integration suite green by skipping everything. Missing
-  community/deprecated images stay skips even in CI - the build matrix never
-  promised them, so their absence is truthful.
+- **In CI (`SANITY_REQUIRE_IMAGES=1`)**: a missing image is a **failure**, not
+  a skip. This is deliberate: a broken build step must not silently turn the
+  integration suite green by skipping everything. CI sets `SANITY_TEST_TAGS`
+  to the tags it built, so no test asks for an image the job never promised.
+
+**Which tags an image test runs on.** An image test names no tag; writing
+`requires_image` in a test is a collection error. It takes the `target_tag`
+fixture (a `Tag`) or the `image` fixture (its image ref), or `target_tag_pair`
+for a test that needs two, and the conftest runs it once on every target tag
+that fits it, each run marked `requires_image("<tag>")`:
+
+- In `tests/plugins/<kind>/<slug>/`, a tag fits when it contains that plugin.
+- `@pytest.mark.tag_provides("display")` keeps the tags whose plugins provide
+  every named capability.
+- The target tags are `SANITY_TEST_TAGS` (space- or comma-separated), and by
+  default every official tag plus one tag per community or deprecated plugin,
+  so every plugin's image tests have a tag to run on.
+- A test that needs two tags runs on consecutive target tags: the 1st and 2nd,
+  the 2nd and 3rd, and so on.
+
+`SANITY_TEST_TIERS=official` (CI's setting) keeps only that tier: an image test
+takes its tag's tier, any other test in a plugin's directory that plugin's, and
+the rest always run. Unset, every tier runs.
 
 Build what you need first:
 
@@ -111,10 +129,10 @@ Build what you need first:
                                      # also the default when no tag is given
 ```
 
-> **Note.** The marker is the single place a test names an image. Do not
+> **Note.** The `image` fixture is the single way a test gets an image. Do not
 > hand-roll `docker image inspect` guards or module-level `pytest.mark.skipif`
-> for this - `tests/guards/test_matrix_guards.py` enforces the convention, and
-> the coverage ratchet reads the markers.
+> for this - `tests/guards/test_matrix_guards.py` reads the collected markers
+> to check that every official tag has an image test.
 
 ## Adding an agent, desktop, or connector
 
@@ -133,7 +151,7 @@ Checklist for the common case:
 3. Write `Dockerfile`. It receives `--build-arg BASE_IMAGE=<parent layer>` from the planner; a root kind (a base) gets its `BASE_IMAGE` from its own manifest's `[build].from` instead. Pin any upstream package by digest or version.
 4. Start at `tier = "community"` (see "Support tiers").
 5. Verify: `./sanity-cli build <your tag>` then `./sanity-cli up -v <your tag>`.
-6. Add an integration smoke test with `@pytest.mark.requires_image("<tag>")`.
+6. Add image tests under `tests/plugins/<kind>/<slug>/` that take the `image` fixture; they run on every tag with your plugin.
 7. Update `docs/tags.md` (the dimension tables) and the README tag table.
 
 ## Adding a dimension
@@ -158,9 +176,9 @@ skipping it has produced a real defect before.
 3. **Compatibility is data.** Express any cross-dimension constraint as `provides` / `requires` capability strings in the manifests. The solver is a pure set operation over the union of a tag's plugins (`sanity_gravity/domain/capability.py`) - it never learns member names. A requirement may list alternatives, `"ubuntu:noble|debian:bookworm"`, met when any one of them is provided (Debian's `Depends: a | b`). If you find yourself adding an `if` to the kernel to express "X only works on Y", you are writing a capability by hand: name it, declare it, delete the `if`.
 4. **Member differences go in the manifest.** Two plugins of the same kind that differ only by a pinned upstream ref must share one Dockerfile and differ by one manifest field (`[build].from`, digest-pinned, root kinds only - every non-root layer gets its parent from the build plan). Two near-identical Dockerfiles is the symptom of a missing manifest field - add the field instead. `plugins/base-images/` is the live example: `ubuntu` and `debian` share `sandbox/Dockerfile.base` and differ only by `[build].from`.
 5. **State the default twice, and pin the two together.** If the dimension is elidable from the tag string, its default is stated twice on purpose: as manifest data (`[plugin].default = true` on that member, official tier only) and as a grammar constant (`DEFAULT_BASE` in `sanity_gravity/domain/tags.py`), because `Tag.parse` and `str(tag)` must stay inverse without a registry lookup. The registry refuses to load a tree where the two differ: the flag on any other member, on no member, or on a kind that is never elided.
-6. **Smoke test the new axis.** At least one integration test per new dimension
-   member, via `@pytest.mark.requires_image(...)`. Official-tier tags without
-   an integration reference fail `tests/guards/test_matrix_guards.py`.
+6. **Smoke test the new axis.** At least one image test per new dimension
+   member, in its `tests/plugins/<kind>/<slug>/`. Official-tier tags no image
+   test reaches fail `tests/guards/test_matrix_guards.py`.
 7. **Document it.** `docs/tags.md` (grammar + dimension table),
    `docs/cli-reference.md` (any new flag), `docs/architecture.md` (if the build
    graph changed), and the README tag table.
@@ -182,7 +200,7 @@ its layers.
 reviewable change that must come with: an integration smoke test and a passing
 local `build` + `up`.
 
-Two guards in `tests/guards/test_matrix_guards.py` keep official-tier coverage honest: `KNOWN_UNTESTED_OFFICIAL_TAGS` (official tags without an integration reference - add a test, then delete the entry; never add one) and a lint that forbids prefix- or suffix-matching tag lists (`t.startswith("ag-")` goes silently blind the moment another dimension prefixes the tag, `t.endswith("-ssh")` the moment a tag spells out its base - filter via `resolve_tag(t).<dim>` instead).
+Two guards in `tests/guards/test_matrix_guards.py` keep official-tier coverage honest: every official tag must have at least one image test that collection reaches and a lint that forbids prefix- or suffix-matching tag lists (`t.startswith("ag-")` goes silently blind the moment another dimension prefixes the tag, `t.endswith("-ssh")` the moment a tag spells out its base - filter via `resolve_tag(t).<dim>` instead).
 
 ## Code style
 

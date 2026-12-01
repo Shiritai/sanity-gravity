@@ -1,8 +1,4 @@
-import pytest
-
 from tests.utils import wait_for_http, wait_for_log, wait_for_port
-
-pytestmark = pytest.mark.requires_image("ag-xfce-kasm")
 
 
 class TestKasm:

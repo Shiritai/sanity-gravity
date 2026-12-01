@@ -61,18 +61,24 @@ def test_workflows_install_via_declared_extras():
     )
 
 
-def _suite_steps() -> list[tuple[str, dict]]:
-    """``(workflow: step name, effective env)`` for every step that runs
-    ./sanity-cli test, env merged the way Actions does: workflow, then
-    job, then step."""
+def _steps() -> list[tuple[str, str, dict]]:
+    """``(workflow: step name, run script, effective env)`` for every
+    step, env merged the way Actions does: workflow, then job, then step."""
     found = []
     for wf in sorted((REPO_ROOT / ".github" / "workflows").glob("*.yml")):
         data = yaml.safe_load(wf.read_text())
         for job in data["jobs"].values():
             for step in job.get("steps", []):
-                if "sanity-cli test" in step.get("run", ""):
-                    env = {**data.get("env", {}), **job.get("env", {}), **step.get("env", {})}
-                    found.append((f"{wf.name}: {step.get('name', '<unnamed>')}", env))
+                env = {**data.get("env", {}), **job.get("env", {}), **step.get("env", {})}
+                label = f"{wf.name}: {step.get('name', '<unnamed>')}"
+                found.append((label, step.get("run", ""), env))
+    return found
+
+
+def _suite_steps() -> list[tuple[str, dict]]:
+    """``(workflow: step name, effective env)`` for every step that runs
+    ./sanity-cli test."""
+    found = [(label, env) for label, run, env in _steps() if "sanity-cli test" in run]
     assert found, "no workflow step runs ./sanity-cli test - the guards below went blind"
     return found
 
@@ -101,4 +107,34 @@ def test_workflows_running_the_suite_declare_a_disposable_host():
     assert not offenders, (
         "steps run the integration suite without SANITY_DISPOSABLE_HOST=1: "
         + ", ".join(offenders)
+    )
+
+
+def test_workflows_running_the_suite_name_the_tags_they_test():
+    """A step that fails on a missing image must say which images it
+    has: SANITY_TEST_TAGS is what strict mode holds the run to, and its
+    default names tags no CI job builds."""
+    offenders = [
+        step for step, env in _suite_steps()
+        if env.get("SANITY_REQUIRE_IMAGES") == "1" and not env.get("SANITY_TEST_TAGS")
+    ]
+    assert not offenders, (
+        "steps require images without naming them in SANITY_TEST_TAGS: "
+        + ", ".join(offenders)
+    )
+
+
+def test_workflows_running_tests_keep_the_official_tier():
+    """CI promises the official tier only, so every step that runs tests
+    sets SANITY_TEST_TIERS=official; unset, a step would also run the
+    community and deprecated plugins' tests."""
+    runners = ("-m pytest", "sanity-cli test", "mutmut run")
+    found = [
+        (step, env) for step, run, env in _steps()
+        if any(runner in run for runner in runners)
+    ]
+    assert found, "no workflow step runs tests - the guard went blind"
+    offenders = [step for step, env in found if env.get("SANITY_TEST_TIERS") != "official"]
+    assert not offenders, (
+        "steps run tests without SANITY_TEST_TIERS=official: " + ", ".join(offenders)
     )

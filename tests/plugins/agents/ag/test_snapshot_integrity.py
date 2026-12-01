@@ -13,9 +13,7 @@ import time
 
 import pytest
 
-from tests.utils import wait_for_log
-
-pytestmark = pytest.mark.requires_image("ag-xfce-kasm")
+from tests.utils import wait_for_desktop, wait_for_log
 
 #: The Antigravity IDE starts the agent's browser with
 #: ``--user-data-dir`` here unless the user set another path.
@@ -83,13 +81,16 @@ class TestRestartClearsBrowserLocks:
         left = _left_after_restart(docker_cli, name, paths)
         assert not left, f"locks survived the restart: {left}"
 
-    def test_desktop_start_clears_browser_profile(self, clean_container, docker_cli, host_env, image):
+    @pytest.mark.tag_provides("remote-gui")
+    def test_desktop_start_clears_browser_profile(
+        self, clean_container, docker_cli, host_env, target_tag, image,
+    ):
         """chrome-cleanup.sh runs as the desktop session starts and covers
         the desktop browser's own profile, which the entrypoint does not."""
         name = clean_container("sanity-test-integrity-desktop")
         user = host_env["HOST_USER"]
         docker_cli.run_container(name=name, image=image, env=host_env, rm=False)
-        assert wait_for_log(name, "success: kasmvnc", timeout=30)
+        assert wait_for_desktop(name, target_tag.connector, timeout=30)
 
         # chromium on arm64, Chrome elsewhere: the check the browser
         # wrapper makes, so the profile is the one the browser uses.

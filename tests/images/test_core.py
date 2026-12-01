@@ -4,8 +4,6 @@ import pytest
 
 from tests.utils import wait_for_log, wait_for_port
 
-pytestmark = pytest.mark.requires_image("ag-xfce-ssh")
-
 
 class TestCore:
     def test_core_startup(self, clean_container, docker_cli, host_env, free_port, image):
@@ -41,6 +39,8 @@ class TestCore:
         assert uid_check == host_env["HOST_UID"]
         assert gid_check == host_env["HOST_GID"]
 
+    # The desktop layers install the browser; a headless tag has none.
+    @pytest.mark.tag_provides("display")
     def test_core_chrome_installation(self, clean_container, docker_cli, host_env, image):
         container_name = clean_container("sanity-test-core-chrome")
         docker_cli.run_container(name=container_name, image=image, env=host_env)

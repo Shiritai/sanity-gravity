@@ -1,9 +1,5 @@
 import time
 
-import pytest
-
-pytestmark = pytest.mark.requires_image("ag-xfce-kasm")
-
 #: Electron derives userData from product.json's ``nameLong``, so the
 #: directory carries the product name verbatim - space included. Under
 #: 1.x it was ``Antigravity``; the standalone 2.x IDE calls itself

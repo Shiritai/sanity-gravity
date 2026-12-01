@@ -37,7 +37,7 @@ jobs:
     with:
       arch: amd64
       tags: ${{ needs.setup.outputs.tags_json }}
-      needs_images: true
+      verify: true
 
   verify-arm64:
     needs: [setup]
@@ -45,4 +45,4 @@ jobs:
     with:
       arch: arm64
       tags: ${{ needs.setup.outputs.tags_json }}
-      needs_images: true
+      verify: true
