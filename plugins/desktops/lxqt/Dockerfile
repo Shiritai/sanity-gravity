@@ -2,7 +2,8 @@ ARG BASE_IMAGE=sanity-gravity:_ubuntu
 FROM ${BASE_IMAGE}
 
 # Install LXQt Desktop and Core Utilities
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN /usr/local/lib/sanity-gravity/retry apt-get update --error-on=any \
+    && /usr/local/lib/sanity-gravity/retry apt-get install -y --no-install-recommends \
     # --- LXQt Core & Session ---
     # lxqt-core pulls in lxqt-session (startlxqt), lxqt-panel, pcmanfm-qt,
     # lxqt-runner, lxqt-qtplugin, lxqt-policykit, lxqt-notificationd,

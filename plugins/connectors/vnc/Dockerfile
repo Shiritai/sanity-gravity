@@ -3,7 +3,8 @@ ARG BASE_IMAGE=ubuntu:24.04
 FROM ${BASE_IMAGE}
 
 # Install TigerVNC and noVNC
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN /usr/local/lib/sanity-gravity/retry apt-get update --error-on=any \
+    && /usr/local/lib/sanity-gravity/retry apt-get install -y --no-install-recommends \
     tigervnc-standalone-server \
     tigervnc-common \
     tigervnc-tools \

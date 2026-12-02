@@ -12,20 +12,11 @@
 set -eu
 
 # Google's repo and the PPA answer 5xx for minutes at a time, on an index
-# or on a single .deb, so every apt-get that downloads is retried, backing
-# off from 30 s to 4 min (7.5 min in all). By default apt only warns about
-# an index it could not fetch; --error-on=any makes the update fail where
-# the cause is instead of at the install after it.
+# or on a single .deb, so every apt-get that downloads goes through the
+# base image's retry (see that script for why it is a new process each
+# time and why every update says --error-on=any).
 retry() {
-    n=1
-    wait=30
-    until "$@"; do
-        [ "$n" -lt 5 ] || return 1
-        n=$((n + 1))
-        echo "install-browser: '$*' failed, attempt $n/5 in ${wait}s" >&2
-        sleep "$wait"
-        wait=$((wait * 2))
-    done
+    /usr/local/lib/sanity-gravity/retry "$@"
 }
 
 # Chrome ships no arm64 Linux build, so Apple Silicon hosts get chromium:

@@ -22,8 +22,8 @@ ARG VERSION
 ARG DSH_SDK_SHA256
 ARG DSH_RUNTIME_SHA256_AMD64
 ARG DSH_RUNTIME_SHA256_ARM64
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends python3-venv && \
+RUN /usr/local/lib/sanity-gravity/retry apt-get update --error-on=any && \
+    /usr/local/lib/sanity-gravity/retry apt-get install -y --no-install-recommends python3-venv && \
     apt-get clean && rm -rf /var/lib/apt/lists/* && \
     python3 -m venv /opt/dsh/venv && \
     /opt/dsh/venv/bin/pip install --no-cache-dir --no-deps --require-hashes \

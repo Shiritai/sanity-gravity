@@ -57,7 +57,8 @@ COPY rootfs/ /
 # tests/plugins/agents/ag/test_gravity_cli.py reads. They used to be written
 # twice - here and there - and the two had already drifted apart.
 RUN t64=t64; if [ "$(. /etc/os-release && echo "$ID")" = "debian" ]; then t64=; fi \
-    && apt-get update && apt-get install -y --no-install-recommends \
+    && /usr/local/lib/sanity-gravity/retry apt-get update --error-on=any \
+    && /usr/local/lib/sanity-gravity/retry apt-get install -y --no-install-recommends \
         ca-certificates desktop-file-utils jq xdg-utils \
         libasound2${t64} libatk-bridge2.0-0${t64} libatk1.0-0${t64} \
         libatspi2.0-0${t64} libcairo2 libcups2${t64} libcurl4${t64} libdbus-1-3 \

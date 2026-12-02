@@ -5,9 +5,15 @@ FROM ${BASE_IMAGE}
 # Gemini CLI Agent Layer
 # Installs Node.js LTS and Google Gemini CLI
 
-# Install Node.js 22 LTS via NodeSource
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && \
-    apt-get install -y --no-install-recommends nodejs && \
+# Install Node.js 22 LTS via NodeSource. Its setup script installs its
+# prerequisites and adds the repository, so it goes through the retry as
+# a whole; its own apt-get update only warns on a missed index, hence
+# the update after it.
+RUN curl -fsSL --retry 5 -o /tmp/nodesource_setup.sh https://deb.nodesource.com/setup_22.x && \
+    /usr/local/lib/sanity-gravity/retry bash /tmp/nodesource_setup.sh && \
+    rm /tmp/nodesource_setup.sh && \
+    /usr/local/lib/sanity-gravity/retry apt-get update --error-on=any && \
+    /usr/local/lib/sanity-gravity/retry apt-get install -y --no-install-recommends nodejs && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Install Gemini CLI globally, then patch npm's bundled picomatch (CVE-2026-33671)

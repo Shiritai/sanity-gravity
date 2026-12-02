@@ -24,7 +24,8 @@ RUN arch=$(dpkg --print-architecture); \
     deb="kasmvncserver_${os%%:*}_${os#*:}_${VERSION}_${arch}.deb" && \
     curl -fL --retry 5 -O "https://github.com/kasmtech/KasmVNC/releases/download/v${VERSION}/${deb}" && \
     echo "${sha256}  ${deb}" | sha256sum -c - && \
-    apt-get update && apt-get install -y "./${deb}" ssl-cert && \
+    /usr/local/lib/sanity-gravity/retry apt-get update --error-on=any && \
+    /usr/local/lib/sanity-gravity/retry apt-get install -y "./${deb}" ssl-cert && \
     rm "${deb}" && \
     rm -f /etc/ssl/private/ssl-cert-snakeoil.key /etc/ssl/certs/ssl-cert-snakeoil.pem && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
