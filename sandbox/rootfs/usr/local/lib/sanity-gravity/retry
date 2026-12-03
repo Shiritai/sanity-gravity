@@ -1,0 +1,25 @@
+#!/bin/sh
+# Run a command until it succeeds: five attempts, waiting 30 s, 60 s,
+# 120 s and 240 s between them (7.5 min in all), then fail with its status.
+#
+# Every apt-get that downloads in an image build goes through this:
+# Ubuntu's and Debian's archives, Google's repo and the PPA all stop
+# answering for minutes at a time. apt's own Acquire::Retries does not
+# help there: one apt-get process that failed to connect keeps failing
+# for the rest of its run, so only a new process reconnects. Combine it
+# with `apt-get update --error-on=any`; by default an update only warns
+# about an index it could not fetch, and the failure then surfaces at
+# the install, as "Unable to locate package", where no retry helps.
+#
+# Staged in the base image ahead of its own first apt-get, so every
+# layer built on it can call it by this path.
+n=1
+wait=30
+until "$@"; do
+    status=$?
+    [ "$n" -lt 5 ] || exit "$status"
+    n=$((n + 1))
+    echo "retry: '$*' failed, attempt $n/5 in ${wait}s" >&2
+    sleep "$wait"
+    wait=$((wait * 2))
+done

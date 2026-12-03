@@ -10,8 +10,14 @@ FROM ${BASE_IMAGE}
 ENV DEBIAN_FRONTEND=noninteractive
 ENV LC_ALL=C.UTF-8
 
+# The retry every apt-get download goes through, staged ahead of the
+# first one; COPY rootfs / below brings the same file again.
+COPY rootfs/usr/local/lib/sanity-gravity/retry /usr/local/lib/sanity-gravity/retry
+
 # Install Core Dependencies
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
+RUN /usr/local/lib/sanity-gravity/retry apt-get update --error-on=any \
+    && /usr/local/lib/sanity-gravity/retry apt-get upgrade -y \
+    && /usr/local/lib/sanity-gravity/retry apt-get install -y --no-install-recommends \
     supervisor \
     sudo \
     vim-tiny \

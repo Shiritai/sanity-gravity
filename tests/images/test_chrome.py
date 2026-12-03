@@ -8,6 +8,9 @@ from tests.utils import wait_for_desktop
 # The desktop layers install the browser; a headless tag has none.
 pytestmark = pytest.mark.tag_provides("display")
 
+MARKER = "sanity-gravity-dom"
+PAGE = f"data:text/html,<p>{MARKER}</p>"
+
 
 class TestChrome:
     def test_chrome_launch(self, clean_container, docker_cli, host_env, image):
@@ -25,12 +28,15 @@ class TestChrome:
         env = support.image_environment(image, host_env)
         env_flags = " ".join([f"-e {k}='{v}'" for k, v in env.items()])
 
+        # The page is inline, not a website: what is tested is that Chrome
+        # starts and renders, and a page from the internet made the test
+        # fail whenever the runner's network did (exit 0, nothing dumped).
         cmd = (
             f"docker run --name {container_name} --rm "
             f"{env_flags} "
             f"--shm-size=512m "
             f"{image} "
-            f"google-chrome --headless --dump-dom --disable-gpu http://example.com"
+            f"google-chrome --headless --dump-dom --disable-gpu '{PAGE}'"
         )
 
         result = docker_cli.run(cmd)
@@ -41,7 +47,7 @@ class TestChrome:
         # 2. Verify output content
         # Chrome might print some DBus errors to stderr even on success in headless,
         # so we focus on stdout having the expected DOM.
-        assert "Example Domain" in result.stdout, "Chrome did not return expected DOM content"
+        assert MARKER in result.stdout, "Chrome did not return expected DOM content"
         assert "</html>" in result.stdout
 
     @pytest.mark.tag_provides("remote-gui")

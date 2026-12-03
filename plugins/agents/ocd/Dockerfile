@@ -50,9 +50,9 @@ RUN arch="$(dpkg --print-architecture)" && \
     curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v${VERSION}/${asset}" \
         -o /tmp/opencode.deb && \
     echo "${sha}  /tmp/opencode.deb" | sha256sum -c - && \
-    apt-get update && \
+    /usr/local/lib/sanity-gravity/retry apt-get update --error-on=any && \
     if [ "$(. /etc/os-release && echo "$ID")" = "debian" ]; then ALSA_PKG="libasound2"; else ALSA_PKG="libasound2t64"; fi && \
-    apt-get install -y --no-install-recommends "${ALSA_PKG}" /tmp/opencode.deb && \
+    /usr/local/lib/sanity-gravity/retry apt-get install -y --no-install-recommends "${ALSA_PKG}" /tmp/opencode.deb && \
     rm /tmp/opencode.deb && \
     apt-get clean && rm -rf /var/lib/apt/lists/* && \
     patched=0 && \

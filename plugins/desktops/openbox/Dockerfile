@@ -2,7 +2,8 @@ ARG BASE_IMAGE=sanity-gravity:_ubuntu
 FROM ${BASE_IMAGE}
 
 # Install Openbox WM and Desktop Utilities
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN /usr/local/lib/sanity-gravity/retry apt-get update --error-on=any \
+    && /usr/local/lib/sanity-gravity/retry apt-get install -y --no-install-recommends \
     # --- Window Manager ---
     openbox \
     # openbox-xdg-autostart (shipped by the openbox package) requires PyXDG;
