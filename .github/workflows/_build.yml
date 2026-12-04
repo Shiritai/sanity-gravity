@@ -42,6 +42,9 @@ jobs:
           ./sanity-cli build all
 
       - name: Push final images
+        # ghcr.io sometimes fails one push, as "unknown blob" on a layer it
+        # mounts from a sibling repo, and the next push of the same image
+        # goes through; the retry the image builds use repeats it.
         run: |
           REPO_LC="${{ inputs.repo_lc }}"
           TAG_VAL="${{ inputs.tag }}"
@@ -49,5 +52,5 @@ jobs:
 
           for tag in $(./sanity-cli list --json | python3 -c "import sys,json; [print(t) for t in json.load(sys.stdin)]"); do
             docker tag sanity-gravity:${tag} ghcr.io/${REPO_LC}-${tag}:${TAG_VAL}-${ARCH_VAL}
-            docker push ghcr.io/${REPO_LC}-${tag}:${TAG_VAL}-${ARCH_VAL}
+            ./sandbox/rootfs/usr/local/lib/sanity-gravity/retry docker push ghcr.io/${REPO_LC}-${tag}:${TAG_VAL}-${ARCH_VAL}
           done
