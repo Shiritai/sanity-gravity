@@ -12,7 +12,8 @@
 # the install, as "Unable to locate package", where no retry helps.
 #
 # Staged in the base image ahead of its own first apt-get, so every
-# layer built on it can call it by this path.
+# layer built on it can call it by this path. The release build runs it
+# from the checkout for each docker push to ghcr.io.
 n=1
 wait=30
 until "$@"; do

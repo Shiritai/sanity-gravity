@@ -5,8 +5,9 @@ amd64 builds, and Google's repo and the PPA answer 5xx for minutes at a
 time. apt's own Acquire::Retries does not cover that: one apt-get that
 failed to connect keeps failing for the rest of its run, so the base
 image stages a script that starts a new process per attempt, and every
-Dockerfile calls it. No image is built here; these pin the script's
-behaviour and that no download step bypasses it.
+Dockerfile calls it; the release build's pushes to ghcr.io go through
+it too. No image is built here; these pin the script's behaviour and
+that no download or push step bypasses it.
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.support import REPO_ROOT, dockerfile_lines
 
@@ -131,3 +133,16 @@ def test_the_guard_sees_a_bare_download(tmp_path):
         "    apt-get clean\n"
     )
     assert [before for before, _ in _downloads(dockerfile)] == [RETRY, "&&"]
+
+
+def test_the_release_build_pushes_through_the_retry():
+    """ghcr.io failed one arm64 push of a release with "unknown blob";
+    pushing the same image again goes through."""
+    steps = yaml.safe_load(
+        (REPO_ROOT / ".github" / "workflows" / "_build.yml").read_text(encoding="utf-8")
+    )["jobs"]["build-all"]["steps"]
+    script = next(s["run"] for s in steps if s.get("name") == "Push final images")
+    pushes = [line.split() for line in script.splitlines() if "docker push" in line]
+    assert pushes
+    for words in pushes:
+        assert words[:3] == [f"./sandbox/rootfs{RETRY}", "docker", "push"], " ".join(words)
